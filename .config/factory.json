@@ -1,0 +1,7 @@
+{
+  "efMigrations": {
+    "project": "src/HouseTodoList.Adapters/HouseTodoList.Adapters.csproj",
+    "startupProject": "src/HouseTodoList.Adapters/HouseTodoList.Adapters.csproj",
+    "outputDir": "Migrations"
+  }
+}
