@@ -13,6 +13,7 @@ NuGet.config                    @BerBevans
 NuGet.Config                    @BerBevans
 global.json                     @BerBevans
 **/.config/dotnet-tools.json    @BerBevans
+**/.config/factory.json         @BerBevans
 stryker-config.json             @BerBevans
 stryker-config.yml              @BerBevans
 stryker-config.yaml             @BerBevans
