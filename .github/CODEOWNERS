@@ -35,3 +35,5 @@ deploy/                         @BerBevans
 /docs/product.md                @BerBevans
 /ARCHITECTURE.md                @BerBevans
 /docs/adr/                      @BerBevans
+# Appended to every agent run's system prompt from the base commit.
+/CLAUDE.md                      @BerBevans
