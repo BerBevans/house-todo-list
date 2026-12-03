@@ -23,10 +23,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      - uses: BerBevans/harness-poc/actions/build-and-test@v0.15.16
+      - uses: BerBevans/harness-poc/actions/build-and-test@v0.16.0
         with:
           solution: HouseTodoList.slnx
           override-user-ids: 19948387
@@ -37,10 +39,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      - uses: BerBevans/harness-poc/actions/mutation-test@v0.15.16
+      - uses: BerBevans/harness-poc/actions/mutation-test@v0.16.0
         with:
           solution: HouseTodoList.slnx
           override-user-ids: 19948387
@@ -51,4 +55,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - run: docker build --pull .
