@@ -1,7 +1,7 @@
 <Project>
   <!--
     The package allowlist. A PackageReference with no version here fails the build. Human-owned:
-    a new package ID needs the package-approved label; Dependabot's version bumps don't.
+    this is a guardrail file, so a new package ID needs the owner. Dependabot's bumps are exempt.
   -->
 
   <!-- Analysers, referenced by every project. -->
