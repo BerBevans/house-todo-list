@@ -11,6 +11,10 @@ services:
       - "127.0.0.1:8080:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Production
+    # The house's members, as Members__N__Email and Members__N__Role. The file is only on the server
+    # (root, 0600; see members.env.example): the repo is public. Compose won't start without it.
+    env_file:
+      - members.env
     volumes:
       - data:/data
     read_only: true

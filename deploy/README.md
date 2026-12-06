@@ -12,6 +12,7 @@ and they're guardrails: changing one needs the owner's review, then installing a
 | File | Installed at | Owner, mode |
 | --- | --- | --- |
 | `compose.yaml` | `/opt/house-todo/compose.yaml` | root, 0644 |
+| `members.env.example` | `/opt/house-todo/members.env`, with the real addresses | root, 0600 |
 | `house-todo-deploy` | `/usr/local/sbin/house-todo-deploy` | root, 0755 |
 | `deploy-request` | `/usr/local/bin/house-todo-deploy-request` | root, 0755 |
 | `sudoers` | `/etc/sudoers.d/house-todo-deploy` | root, 0440 |
@@ -31,9 +32,15 @@ and they're guardrails: changing one needs the owner's review, then installing a
    sudo install -m 0755 house-todo-deploy /usr/local/sbin/house-todo-deploy
    sudo install -m 0755 deploy-request /usr/local/bin/house-todo-deploy-request
    sudo visudo -cf sudoers && sudo install -m 0440 sudoers /etc/sudoers.d/house-todo-deploy
-   sudo install -d -m 0755 /opt/house-todo && sudo install -m 0644 compose.yaml /opt/house-todo/
+   sudo install -d -m 0755 /opt/house-todo && sudo install -m 0600 /dev/null /opt/house-todo/members.env
+   sudo install -m 0644 compose.yaml /opt/house-todo/
    sudo install -d -m 0700 -o deploy -g deploy /home/deploy/.ssh
    ```
+
+   Then write the real addresses into `/opt/house-todo/members.env` with `sudoedit`, in the format of
+   `members.env.example`. It starts empty on purpose: compose refuses to start the app without the file,
+   and the app refuses to start in Production with no members, so a forgotten step fails loudly rather
+   than storing a placeholder address that seeding could never remove.
 
 4. Make the deploy key, in WSL, with no passphrase:
    `ssh-keygen -t ed25519 -N "" -C house-todo-deploy -f ~/.ssh/house_todo_deploy`.
@@ -86,6 +93,13 @@ and they're guardrails: changing one needs the owner's review, then installing a
 10. After the first deploy run pushes the image, make the `house-todo-list` package public (Packages >
     `house-todo-list` > Package settings), then rerun the failed deploy job. The server pulls without
     credentials.
+
+## Changing the members
+
+Edit `/opt/house-todo/members.env` with `sudoedit`, then restart the app with
+`sudo docker compose --project-directory /opt/house-todo up -d` and check `curl -fsS http://127.0.0.1:8080/healthz`.
+A new address is added at the next start. Removing a line doesn't remove the member, and changing a
+role doesn't change a stored member's role.
 
 ## Checking it
 
