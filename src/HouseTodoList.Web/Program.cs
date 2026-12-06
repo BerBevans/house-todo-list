@@ -1,4 +1,5 @@
 using HouseTodoList.Adapters;
+using HouseTodoList.Core;
 
 namespace HouseTodoList.Web;
 
@@ -9,6 +10,9 @@ internal static class Program
 {
     /// <summary>The liveness endpoint the deploy calls on the server's loopback address.</summary>
     internal const string HealthPath = "/healthz";
+
+    /// <summary>The configuration section listing the house's members, each with an Email and a Role.</summary>
+    internal const string MembersKey = "Members";
 
     public static Task Main(string[] args) => BuildApp(args).RunAsync();
 
@@ -21,7 +25,36 @@ internal static class Program
 
         var app = builder.Build();
         app.Services.MigrateAndSeedStorage();
+        SeedMembers(app);
         app.MapHealthChecks(HealthPath);
         return app;
     }
+
+    /// <summary>Stores the members listed in configuration. A failure is logged and thrown, so the app does not start.</summary>
+    private static void SeedMembers(WebApplication app)
+    {
+        var configured = app.Configuration.GetSection(MembersKey).Get<List<ConfiguredMember>>() ?? [];
+        using var scope = app.Services.CreateScope();
+        var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(Program));
+        try
+        {
+            if (configured.Count == 0 && app.Environment.IsProduction())
+            {
+                throw new InvalidOperationException($"No members are configured. List them under {MembersKey}, for example {MembersKey}__0__Email and {MembersKey}__0__Role.");
+            }
+
+            var houseId = scope.ServiceProvider.GetRequiredService<IHouseRepository>().GetHouseAsync().GetAwaiter().GetResult().Id;
+            new MemberSeeder(scope.ServiceProvider.GetRequiredService<IMemberRepository>()).SeedAsync(houseId, configured).GetAwaiter().GetResult();
+        }
+        catch (InvalidOperationException ex)
+        {
+            LogMembersFailed(logger, ex.Message, ex);
+            throw;
+        }
+    }
+
+    private static readonly Action<ILogger, string, Exception?> LogMembersFailed = LoggerMessage.Define<string>(
+        LogLevel.Critical,
+        new EventId(1, nameof(LogMembersFailed)),
+        "The house's members could not be set up from configuration: {Problem}");
 }
