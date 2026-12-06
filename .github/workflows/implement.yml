@@ -1,0 +1,33 @@
+# One implementer run, started by the owner applying ready to an issue they opened. The trigger step
+# skips any other sender, label or issue author. The agent works without a GitHub token; the
+# implementer App's token is created only after the agent and the test run, to push and post.
+name: Implement
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: read
+  issues: read
+
+jobs:
+  implement:
+    # Only ready starts a job, so other labels never take a place in the queue below, where a newer
+    # pending run replaces an older one.
+    if: github.event.label.name == 'ready'
+    concurrency:
+      group: implement-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: BerBevans/harness-poc/actions/implement@v0.16.4
+        with:
+          owner-user-ids: 19948387
+          factory-app-slugs: berbevans-factory-spec,berbevans-factory-implementer
+          app-client-id: ${{ vars.IMPLEMENTER_APP_CLIENT_ID }}
+          app-private-key: ${{ secrets.IMPLEMENTER_APP_PRIVATE_KEY }}
+          claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          otel-endpoint: ${{ vars.GRAFANA_OTLP_ENDPOINT }}
+          otel-headers: ${{ secrets.GRAFANA_OTLP_HEADERS }}
