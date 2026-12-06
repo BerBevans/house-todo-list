@@ -1,6 +1,9 @@
 using HouseTodoList.Adapters;
 using HouseTodoList.Core;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -89,6 +92,33 @@ public sealed class StorageTests : IDisposable
 
         Assert.Contains("Storage:DatabasePath", error.Message, StringComparison.Ordinal);
         Assert.Empty(Directory.GetFileSystemEntries(folder));
+    }
+
+    [Fact]
+    public async Task EveryMigrationRollsBackToAnEmptyDatabaseAndReapplies()
+    {
+        using var provider = await StartAsync(DatabasePath).ConfigureAwait(true);
+        using var scope = provider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<HouseTodoListDbContext>();
+        var migrator = db.GetService<IMigrator>();
+
+        await migrator.MigrateAsync(Migration.InitialDatabase).ConfigureAwait(true);
+
+        Assert.Empty(await db.Database.GetAppliedMigrationsAsync().ConfigureAwait(true));
+        await Assert.ThrowsAsync<SqliteException>(() => db.Houses.AnyAsync()).ConfigureAwait(true);
+
+        await migrator.MigrateAsync().ConfigureAwait(true);
+
+        Assert.Equal(db.Database.GetMigrations(), await db.Database.GetAppliedMigrationsAsync().ConfigureAwait(true));
+    }
+
+    [Fact]
+    public void TheDesignTimeFactoryGivesTheToolingASqliteContext()
+    {
+        using var db = new DesignTimeDbContextFactory().CreateDbContext([]);
+
+        Assert.True(db.Database.IsSqlite());
+        Assert.Contains("design-time.db", db.Database.GetConnectionString(), StringComparison.Ordinal);
     }
 
     private static async Task<ServiceProvider> StartAsync(string databasePath, ILoggerProvider? logs = null)
