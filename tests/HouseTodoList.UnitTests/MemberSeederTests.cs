@@ -95,6 +95,12 @@ public sealed class MemberSeederTests
 
         Assert.Contains("Member 1", error.Message, StringComparison.Ordinal);
         Assert.Contains("email", error.Message, StringComparison.Ordinal);
+        if (!string.IsNullOrWhiteSpace(email))
+        {
+            Assert.DoesNotContain(email, error.Message, StringComparison.OrdinalIgnoreCase);
+        }
+
+        Assert.DoesNotContain("ok@example.com", error.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(members.Stored);
     }
 
@@ -107,7 +113,9 @@ public sealed class MemberSeederTests
     {
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Seed(Configured("ok@example.com", "Owner"), Configured("alex@example.com", role)));
 
+        Assert.Contains("Member 1", error.Message, StringComparison.Ordinal);
         Assert.Contains("role", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("alex@example.com", error.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(members.Stored);
     }
 
@@ -116,8 +124,8 @@ public sealed class MemberSeederTests
     {
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Seed(Configured("alex@example.com", "Owner"), Configured("ALEX@example.com", "Helper")));
 
-        Assert.Contains("alex@example.com", error.Message, StringComparison.Ordinal);
-        Assert.Contains("more than once", error.Message, StringComparison.Ordinal);
+        Assert.Contains("Members 0 and 1", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("alex@example.com", error.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(members.Stored);
     }
 

@@ -31,19 +31,20 @@ public sealed class MemberSeeder(IMemberRepository members)
             if (at < 1 || at == email.Length - 1 || email.IndexOf('@', at + 1) >= 0)
             {
                 throw new InvalidOperationException(
-                    $"Member {i} has the email '{configured[i].Email}', which is not an email: it needs exactly one '@' with something on each side.");
+                    $"Member {i}'s email is not valid: it needs exactly one '@' with something on each side. Messages name members by position, never by address.");
             }
 
             var roleName = Array.Find(Enum.GetNames<MemberRole>(), n => string.Equals(n, configured[i].Role?.Trim(), StringComparison.OrdinalIgnoreCase));
             if (roleName is null)
             {
                 throw new InvalidOperationException(
-                    $"Member {i} ({email}) has the role '{configured[i].Role}', which is unknown. The roles are Owner and Helper.");
+                    $"Member {i} has the role '{configured[i].Role}', which is unknown. The roles are Owner and Helper.");
             }
 
-            if (wanted.Exists(w => w.Email == email))
+            var first = wanted.FindIndex(w => w.Email == email);
+            if (first >= 0)
             {
-                throw new InvalidOperationException($"The email {email} is configured more than once.");
+                throw new InvalidOperationException($"Members {first} and {i} have the same email, ignoring case and spaces.");
             }
 
             wanted.Add((email, Enum.Parse<MemberRole>(roleName)));
