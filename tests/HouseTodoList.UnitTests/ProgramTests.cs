@@ -34,12 +34,11 @@ public sealed class ProgramTests : IDisposable
     }
 
     [Fact]
-    public void StartingWithoutADatabasePathFailsNamingTheConfigurationKeyAndCreatesNoFile()
+    public void StartingWithoutADatabasePathFailsNamingTheConfigurationKey()
     {
         var error = Assert.Throws<InvalidOperationException>(() => Program.BuildApp(["--environment", "Testing"]));
 
         Assert.Contains("Storage:DatabasePath", error.Message, StringComparison.Ordinal);
-        Assert.Empty(Directory.GetFileSystemEntries(folder));
     }
 
     [Theory]

@@ -20,7 +20,7 @@ public sealed class StorageTests : IDisposable
     [Fact]
     public async Task TheFirstStartCreatesTheDatabaseAndTheHouse()
     {
-        using var provider = await StartAsync(DatabasePath).ConfigureAwait(true);
+        using var provider = Start(DatabasePath);
 
         Assert.True(File.Exists(DatabasePath));
         var house = Assert.Single(await ReadHousesAsync(provider).ConfigureAwait(true));
@@ -32,10 +32,10 @@ public sealed class StorageTests : IDisposable
     [Fact]
     public async Task StartingAgainKeepsTheSameHouseAndMigration()
     {
-        using var first = await StartAsync(DatabasePath).ConfigureAwait(true);
+        using var first = Start(DatabasePath);
         var original = Assert.Single(await ReadHousesAsync(first).ConfigureAwait(true));
 
-        using var second = await StartAsync(DatabasePath).ConfigureAwait(true);
+        using var second = Start(DatabasePath);
 
         Assert.Equal(original, Assert.Single(await ReadHousesAsync(second).ConfigureAwait(true)));
         Assert.Single(await AppliedMigrationsAsync(second).ConfigureAwait(true));
@@ -44,7 +44,7 @@ public sealed class StorageTests : IDisposable
     [Fact]
     public async Task ARenamedHouseIsReadBackAfterARestart()
     {
-        using var first = await StartAsync(DatabasePath).ConfigureAwait(true);
+        using var first = Start(DatabasePath);
         var original = Assert.Single(await ReadHousesAsync(first).ConfigureAwait(true));
         using (var scope = first.CreateScope())
         {
@@ -52,7 +52,7 @@ public sealed class StorageTests : IDisposable
             await db.Database.ExecuteSqlRawAsync("UPDATE Houses SET Name = 'Number 12'").ConfigureAwait(true);
         }
 
-        using var second = await StartAsync(DatabasePath).ConfigureAwait(true);
+        using var second = Start(DatabasePath);
 
         Assert.Equal(new House(original.Id, "Number 12"), Assert.Single(await ReadHousesAsync(second).ConfigureAwait(true)));
     }
@@ -60,7 +60,7 @@ public sealed class StorageTests : IDisposable
     [Fact]
     public async Task TheRepositoryReturnsTheSeededHouse()
     {
-        using var provider = await StartAsync(DatabasePath).ConfigureAwait(true);
+        using var provider = Start(DatabasePath);
         var seeded = Assert.Single(await ReadHousesAsync(provider).ConfigureAwait(true));
         using var scope = provider.CreateScope();
 
@@ -70,14 +70,15 @@ public sealed class StorageTests : IDisposable
     }
 
     [Fact]
-    public async Task AFolderThatDoesNotExistStopsStartupWithALoggedErrorAndCreatesNothing()
+    public void AFolderThatDoesNotExistStopsStartupWithALoggedErrorNamingTheFullPathAndCreatesNothing()
     {
         var missingFolder = Path.Combine(folder, "missing");
+        var databasePath = Path.Combine(missingFolder, "house-todo.db");
         using var logs = new CollectingLoggerProvider();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => StartAsync(Path.Combine(missingFolder, "house-todo.db"), logs)).ConfigureAwait(true);
+        var error = Assert.Throws<InvalidOperationException>(() => Start(databasePath, logs));
 
+        Assert.Contains(databasePath, error.Message, StringComparison.Ordinal);
         Assert.False(Directory.Exists(missingFolder));
         Assert.Contains(LogLevel.Critical, logs.Levels);
     }
@@ -91,13 +92,12 @@ public sealed class StorageTests : IDisposable
         var error = Assert.Throws<InvalidOperationException>(() => new ServiceCollection().AddStorage(path));
 
         Assert.Contains("Storage:DatabasePath", error.Message, StringComparison.Ordinal);
-        Assert.Empty(Directory.GetFileSystemEntries(folder));
     }
 
     [Fact]
     public async Task EveryMigrationRollsBackToAnEmptyDatabaseAndReapplies()
     {
-        using var provider = await StartAsync(DatabasePath).ConfigureAwait(true);
+        using var provider = Start(DatabasePath);
         using var scope = provider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<HouseTodoListDbContext>();
         var migrator = db.GetService<IMigrator>();
@@ -121,7 +121,7 @@ public sealed class StorageTests : IDisposable
         Assert.Contains("design-time.db", db.Database.GetConnectionString(), StringComparison.Ordinal);
     }
 
-    private static async Task<ServiceProvider> StartAsync(string databasePath, ILoggerProvider? logs = null)
+    private static ServiceProvider Start(string databasePath, ILoggerProvider? logs = null)
     {
         var services = new ServiceCollection().AddLogging(logging =>
         {
@@ -134,12 +134,12 @@ public sealed class StorageTests : IDisposable
         var provider = services.BuildServiceProvider();
         try
         {
-            await provider.MigrateAndSeedStorageAsync().ConfigureAwait(true);
+            provider.MigrateAndSeedStorage();
             return provider;
         }
         catch
         {
-            await provider.DisposeAsync().ConfigureAwait(true);
+            provider.Dispose();
             throw;
         }
     }

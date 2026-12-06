@@ -20,7 +20,7 @@ internal static class Program
         builder.Services.AddStorage(builder.Configuration[StorageExtensions.DatabasePathKey]);
 
         var app = builder.Build();
-        app.Services.MigrateAndSeedStorageAsync().GetAwaiter().GetResult();
+        app.Services.MigrateAndSeedStorage();
         app.MapHealthChecks(HealthPath);
         return app;
     }

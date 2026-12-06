@@ -32,32 +32,35 @@ public static class StorageExtensions
 
     /// <summary>
     /// Creates the database file if it is missing, applies any migrations and makes sure the house exists.
-    /// A failure is logged and thrown, so the app does not run without storage.
+    /// Synchronous, because it runs once while the app is built. A failure is logged with the database's
+    /// full path and thrown, so the app does not run without storage.
     /// </summary>
-    public static async Task MigrateAndSeedStorageAsync(this IServiceProvider services, CancellationToken cancellationToken = default)
+    public static void MigrateAndSeedStorage(this IServiceProvider services)
     {
         ArgumentNullException.ThrowIfNull(services);
         using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<HouseTodoListDbContext>();
+        var fullPath = Path.GetFullPath(new SqliteConnectionStringBuilder(db.Database.GetConnectionString()).DataSource);
         try
         {
-            var db = scope.ServiceProvider.GetRequiredService<HouseTodoListDbContext>();
-            await db.Database.MigrateAsync(cancellationToken).ConfigureAwait(false);
-            if (!await db.Houses.AnyAsync(cancellationToken).ConfigureAwait(false))
+            db.Database.Migrate();
+            if (!db.Houses.Any())
             {
                 db.Houses.Add(new House(Guid.NewGuid(), SeededHouseName));
-                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                db.SaveChanges();
             }
         }
         catch (Exception ex)
         {
             var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(StorageExtensions));
-            LogStorageFailed(logger, DatabasePathKey, ex);
-            throw new InvalidOperationException($"The database could not be prepared. Check that the folder in {DatabasePathKey} exists and can be written to.", ex);
+            LogStorageFailed(logger, fullPath, DatabasePathKey, ex);
+            throw new InvalidOperationException(
+                $"The database at {fullPath} (from {DatabasePathKey}) could not be created, migrated or seeded. The inner exception says why.", ex);
         }
     }
 
-    private static readonly Action<ILogger, string, Exception?> LogStorageFailed = LoggerMessage.Define<string>(
+    private static readonly Action<ILogger, string, string, Exception?> LogStorageFailed = LoggerMessage.Define<string, string>(
         LogLevel.Critical,
         new EventId(1, nameof(LogStorageFailed)),
-        "The database could not be prepared. Check that the folder in {Key} exists and can be written to.");
+        "The database at {DatabasePath} (from {Key}) could not be created, migrated or seeded.");
 }
