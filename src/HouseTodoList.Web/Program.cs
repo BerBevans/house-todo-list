@@ -1,3 +1,5 @@
+using HouseTodoList.Adapters;
+
 namespace HouseTodoList.Web;
 
 /// <summary>
@@ -15,8 +17,10 @@ internal static class Program
     {
         var builder = WebApplication.CreateBuilder(args);
         builder.Services.AddHealthChecks();
+        builder.Services.AddStorage(builder.Configuration[StorageExtensions.DatabasePathKey]);
 
         var app = builder.Build();
+        app.Services.MigrateAndSeedStorage();
         app.MapHealthChecks(HealthPath);
         return app;
     }

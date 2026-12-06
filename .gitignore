@@ -36,6 +36,9 @@ ScaffoldingReadMe.txt
 # NuGet Symbol Packages
 *.snupkg
 
+# SQLite database files created when running the app
+*.db
+
 # dotenv environment variables file
 .env
 
