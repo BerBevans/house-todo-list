@@ -58,3 +58,6 @@ nunit-*.xml
 
 # Claude Code local settings: approved commands can hold secrets in plain text.
 **/.claude/settings.local.json
+
+# The implementer's run inputs and outputs. Never all of .factory/: the progress note must be committable.
+.factory/run/
