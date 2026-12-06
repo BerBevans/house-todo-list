@@ -1,5 +1,8 @@
 using System.Net;
+using HouseTodoList.Core;
+using Microsoft.AspNetCore.Builder;
 using HouseTodoList.Web;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
 namespace HouseTodoList.UnitTests;
@@ -41,6 +44,46 @@ public sealed class ProgramTests : IDisposable
         Assert.Contains("Storage:DatabasePath", error.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task StartingStoresTheConfiguredMembersAndRestartingDoesNotDuplicateThem()
+    {
+        string[] args = ["--environment", "Production", DatabaseArgument, "--Members:0:Email=Alex@Example.com", "--Members:0:Role=owner", "--Members:1:Email=sam@example.com", "--Members:1:Role=Helper"];
+
+        await Program.BuildApp(args).DisposeAsync();
+
+        await using var app = Program.BuildApp(args);
+        var members = await ListMembersAsync(app);
+
+        Assert.Equal(
+            [("alex@example.com", MemberRole.Owner), ("sam@example.com", MemberRole.Helper)],
+            members.Select(m => (m.Email, m.Role)));
+    }
+
+    [Fact]
+    public void ProductionWithNoMembersConfiguredRefusesToStartAndSaysSo()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => Program.BuildApp(["--environment", "Production", DatabaseArgument]));
+
+        Assert.Contains("No members are configured", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task DevelopmentWithNoMembersConfiguredStartsWithNoMembers()
+    {
+        await using var app = Program.BuildApp(["--environment", "Development", DatabaseArgument]);
+
+        Assert.Empty(await ListMembersAsync(app));
+    }
+
+    [Fact]
+    public void InvalidMembersRefuseToStartNamingTheProblem()
+    {
+        var error = Assert.Throws<InvalidOperationException>(
+            () => Program.BuildApp(["--environment", "Testing", DatabaseArgument, "--Members:0:Email=alex", "--Members:0:Role=Owner"]));
+
+        Assert.Contains("Member 0", error.Message, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("Production", "/data/house-todo.db")]
     [InlineData("Development", "house-todo.dev.db")]
@@ -51,5 +94,12 @@ public sealed class ProgramTests : IDisposable
             .RootElement.GetProperty("Storage").GetProperty("DatabasePath").GetString();
 
         Assert.Equal(expected, configured);
+    }
+
+    private static async Task<IReadOnlyList<Member>> ListMembersAsync(WebApplication app)
+    {
+        using var scope = app.Services.CreateScope();
+        var houseId = (await scope.ServiceProvider.GetRequiredService<IHouseRepository>().GetHouseAsync().ConfigureAwait(false)).Id;
+        return await scope.ServiceProvider.GetRequiredService<IMemberRepository>().ListAsync(houseId).ConfigureAwait(false);
     }
 }

@@ -27,6 +27,7 @@ public static class StorageExtensions
         var connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath, Pooling = false }.ToString();
         services.AddDbContext<HouseTodoListDbContext>(options => options.UseSqlite(connectionString));
         services.AddScoped<IHouseRepository, HouseRepository>();
+        services.AddScoped<IMemberRepository, MemberRepository>();
         return services;
     }
 

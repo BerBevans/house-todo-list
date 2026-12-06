@@ -26,7 +26,7 @@ public sealed class StorageTests : IDisposable
         var house = Assert.Single(await ReadHousesAsync(provider).ConfigureAwait(true));
         Assert.NotEqual(Guid.Empty, house.Id);
         Assert.Equal("Our house", house.Name);
-        Assert.Equal(["20261206154909_CreateHouses"], await AppliedMigrationsAsync(provider).ConfigureAwait(true));
+        Assert.Equal(["20261206154909_CreateHouses", "20261206173803_CreateMembers"], await AppliedMigrationsAsync(provider).ConfigureAwait(true));
     }
 
     [Fact]
@@ -38,7 +38,7 @@ public sealed class StorageTests : IDisposable
         using var second = Start(DatabasePath);
 
         Assert.Equal(original, Assert.Single(await ReadHousesAsync(second).ConfigureAwait(true)));
-        Assert.Single(await AppliedMigrationsAsync(second).ConfigureAwait(true));
+        Assert.Equal(2, (await AppliedMigrationsAsync(second).ConfigureAwait(true)).Count);
     }
 
     [Fact]
