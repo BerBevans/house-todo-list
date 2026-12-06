@@ -64,3 +64,6 @@ nunit-*.xml
 
 # The implementer's run inputs and outputs. Never all of .factory/: the progress note must be committable.
 .factory/run/
+
+# The server-only member list (deploy/members.env.example): personal data, never committed.
+members.env
