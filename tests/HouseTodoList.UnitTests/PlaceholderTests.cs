@@ -1,15 +1,11 @@
-using HouseTodoList.Core;
 using HouseTodoList.Web;
 
 namespace HouseTodoList.UnitTests;
 
-// Placeholder tests so the harness has unit tests loading each core project. Delete each with its
-// placeholder type in the first ticket that adds real code to that project.
+// Placeholder test so the harness has a unit test loading the web project. Delete it with
+// WebPlaceholder in the first ticket that adds real tested code to Web.
 public class PlaceholderTests
 {
-    [Fact]
-    public void CorePlaceholderNamesItsProject() => Assert.Equal("HouseTodoList.Core", CorePlaceholder.ProjectName);
-
     [Fact]
     public void WebPlaceholderNamesItsProject() => Assert.Equal("HouseTodoList.Web", WebPlaceholder.ProjectName);
 }
