@@ -18,6 +18,9 @@ NuGet.Config                    @BerBevans
 global.json                     @BerBevans
 **/.config/dotnet-tools.json    @BerBevans
 **/.config/factory.json         @BerBevans
+CLAUDE.md                       @BerBevans
+CLAUDE.local.md                 @BerBevans
+AGENTS.md                       @BerBevans
 stryker-config.json             @BerBevans
 stryker-config.yml              @BerBevans
 stryker-config.yaml             @BerBevans
@@ -39,5 +42,3 @@ deploy/                         @BerBevans
 /docs/product.md                @BerBevans
 /ARCHITECTURE.md                @BerBevans
 /docs/adr/                      @BerBevans
-# Appended to every agent run's system prompt from the base commit.
-/CLAUDE.md                      @BerBevans
