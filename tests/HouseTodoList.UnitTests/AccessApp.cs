@@ -1,0 +1,100 @@
+using System.Net;
+using HouseTodoList.TestIssuer;
+using HouseTodoList.Web;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace HouseTodoList.UnitTests;
+
+/// <summary>
+/// The real app on a loopback address, configured to trust a <see cref="StubIssuer"/> whose keys are
+/// served through the same HttpClient code path as Cloudflare's, and with a clock the test controls.
+/// </summary>
+internal sealed class AccessApp : IDisposable
+{
+    internal const string Issuer = "https://team.example.test";
+    internal const string Audience = "the-access-application";
+    internal const string KeysUrl = "https://team.example.test/cdn-cgi/access/certs";
+
+    internal static readonly DateTimeOffset Now = new(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
+
+    private readonly string folder = Directory.CreateTempSubdirectory("house-todo-list-").FullName;
+    private readonly WebApplication app;
+    private readonly HttpClient client;
+    private readonly KeysHandler keys;
+
+    private AccessApp(string[] settings)
+    {
+        keys = new KeysHandler(Stub);
+        string[] args = ["--environment", "Testing", "--urls", "http://127.0.0.1:0", $"--Storage:DatabasePath={Path.Combine(folder, "house-todo.db")}", .. settings];
+        app = Program.BuildApp(args, services =>
+        {
+            services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));
+            services.AddHttpClient(AccessAuthentication.KeysHttpClientName).ConfigurePrimaryHttpMessageHandler(() => keys);
+        });
+        client = new HttpClient();
+    }
+
+    internal StubIssuer Stub { get; } = new();
+
+    internal IReadOnlyList<Uri> KeyRequests => keys.Requests;
+
+    /// <summary>The three authentication settings, each as a command-line argument.</summary>
+    internal static string[] Settings(string issuer = Issuer, string keysUrl = KeysUrl, string audience = Audience) =>
+    [
+        $"--{AccessAuthentication.IssuerKey}={issuer}",
+        $"--{AccessAuthentication.KeysUrlKey}={keysUrl}",
+        $"--{AccessAuthentication.AudienceKey}={audience}",
+    ];
+
+    internal static async Task<AccessApp> StartAsync(params string[] settings)
+    {
+        var access = new AccessApp(settings.Length == 0 ? Settings() : settings);
+        await access.app.StartAsync().ConfigureAwait(false);
+        access.client.BaseAddress = new Uri(access.app.Urls.Single());
+        return access;
+    }
+
+    /// <summary>A token the app should accept, unless a parameter is changed.</summary>
+    internal string Token(StubIssuer? signer = null, string issuer = Issuer, string audience = Audience, string? email = "owner1@example.com", TimeSpan? lifetime = null) =>
+        (signer ?? Stub).CreateToken(issuer, audience, email, Now.AddHours(-1), Now + (lifetime ?? TimeSpan.FromHours(1)));
+
+    internal async Task<HttpResponseMessage> SendAsync(string path, HttpMethod? method = null, params (string Name, string Value)[] headers)
+    {
+        using var request = new HttpRequestMessage(method ?? HttpMethod.Get, new Uri(path, UriKind.Relative));
+        foreach (var (name, value) in headers)
+        {
+            request.Headers.Add(name, value);
+        }
+
+        return await client.SendAsync(request).ConfigureAwait(false);
+    }
+
+    internal Task<HttpResponseMessage> SendWithTokenAsync(string path, string token) =>
+        SendAsync(path, null, (AccessAuthentication.TokenHeader, token));
+
+    public void Dispose()
+    {
+        client.Dispose();
+        ((IDisposable)app).Dispose();
+        keys.Dispose();
+        Stub.Dispose();
+        Directory.Delete(folder, recursive: true);
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    private sealed class KeysHandler(StubIssuer stub) : HttpMessageHandler
+    {
+        public List<Uri> Requests { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests.Add(request.RequestUri!);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(stub.KeySetJson) });
+        }
+    }
+}

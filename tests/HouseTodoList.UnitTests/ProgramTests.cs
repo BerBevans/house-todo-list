@@ -18,7 +18,7 @@ public sealed class ProgramTests : IDisposable
     [Fact]
     public async Task BuildAppBuildsAnAppForTheCurrentEnvironment()
     {
-        await using var app = Program.BuildApp(["--environment", "Testing", DatabaseArgument]);
+        await using var app = Program.BuildApp(["--environment", "Testing", DatabaseArgument, .. AccessApp.Settings()]);
 
         Assert.True(app.Environment.IsEnvironment("Testing"));
     }
@@ -26,7 +26,7 @@ public sealed class ProgramTests : IDisposable
     [Fact]
     public async Task TheHealthEndpointSaysTheAppIsHealthy()
     {
-        await using var app = Program.BuildApp(["--environment", "Testing", "--urls", "http://127.0.0.1:0", DatabaseArgument]);
+        await using var app = Program.BuildApp(["--environment", "Testing", "--urls", "http://127.0.0.1:0", DatabaseArgument, .. AccessApp.Settings()]);
         await app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
 
@@ -47,7 +47,7 @@ public sealed class ProgramTests : IDisposable
     [Fact]
     public async Task StartingStoresTheConfiguredMembersAndRestartingDoesNotDuplicateThem()
     {
-        string[] args = ["--environment", "Production", DatabaseArgument, "--Members:0:Email=Alex@Example.com", "--Members:0:Role=owner", "--Members:1:Email=sam@example.com", "--Members:1:Role=Helper"];
+        string[] args = ["--environment", "Production", DatabaseArgument, .. AccessApp.Settings(), "--Members:0:Email=Alex@Example.com", "--Members:0:Role=owner", "--Members:1:Email=sam@example.com", "--Members:1:Role=Helper"];
 
         await Program.BuildApp(args).DisposeAsync();
 
@@ -62,7 +62,7 @@ public sealed class ProgramTests : IDisposable
     [Fact]
     public void ProductionWithNoMembersConfiguredRefusesToStartAndSaysSo()
     {
-        var error = Assert.Throws<InvalidOperationException>(() => Program.BuildApp(["--environment", "Production", DatabaseArgument]));
+        var error = Assert.Throws<InvalidOperationException>(() => Program.BuildApp(["--environment", "Production", DatabaseArgument, .. AccessApp.Settings()]));
 
         Assert.Contains("No members are configured", error.Message, StringComparison.Ordinal);
     }
@@ -70,7 +70,7 @@ public sealed class ProgramTests : IDisposable
     [Fact]
     public async Task DevelopmentWithNoMembersConfiguredStartsWithNoMembers()
     {
-        await using var app = Program.BuildApp(["--environment", "Development", DatabaseArgument]);
+        await using var app = Program.BuildApp(["--environment", "Development", DatabaseArgument, .. AccessApp.Settings()]);
 
         Assert.Empty(await ListMembersAsync(app));
     }
@@ -79,7 +79,7 @@ public sealed class ProgramTests : IDisposable
     public void InvalidMembersRefuseToStartNamingTheProblem()
     {
         var error = Assert.Throws<InvalidOperationException>(
-            () => Program.BuildApp(["--environment", "Testing", DatabaseArgument, "--Members:0:Email=alex", "--Members:0:Role=Owner"]));
+            () => Program.BuildApp(["--environment", "Testing", DatabaseArgument, .. AccessApp.Settings(), "--Members:0:Email=alex", "--Members:0:Role=Owner"]));
 
         Assert.Contains("Member 0", error.Message, StringComparison.Ordinal);
     }

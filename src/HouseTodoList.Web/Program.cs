@@ -16,17 +16,24 @@ internal static class Program
 
     public static Task Main(string[] args) => BuildApp(args).RunAsync();
 
-    /// <summary>Registers the services and builds the app. Unit tests call this directly.</summary>
-    internal static WebApplication BuildApp(string[] args)
+    /// <summary>
+    /// Registers the services and builds the app. Unit tests call this directly, and may pass
+    /// <paramref name="configureServices"/> to replace the clock or the handler that fetches the signing keys.
+    /// </summary>
+    internal static WebApplication BuildApp(string[] args, Action<IServiceCollection>? configureServices = null)
     {
         var builder = WebApplication.CreateBuilder(args);
         builder.Services.AddHealthChecks();
         builder.Services.AddStorage(builder.Configuration[StorageExtensions.DatabasePathKey]);
+        builder.Services.AddAccessAuthentication(builder.Configuration);
+        configureServices?.Invoke(builder.Services);
 
         var app = builder.Build();
         app.Services.MigrateAndSeedStorage();
         SeedMembers(app);
-        app.MapHealthChecks(HealthPath);
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapHealthChecks(HealthPath).AllowAnonymous();
         return app;
     }
 

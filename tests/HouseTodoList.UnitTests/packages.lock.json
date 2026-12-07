@@ -571,6 +571,12 @@
       "housetodolist.core": {
         "type": "Project"
       },
+      "housetodolist.testissuer": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.AspNetCore.Authentication.JwtBearer": "[10.0.15, )"
+        }
+      },
       "housetodolist.web": {
         "type": "Project",
         "dependencies": {
