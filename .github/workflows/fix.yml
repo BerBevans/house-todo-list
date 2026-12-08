@@ -1,0 +1,73 @@
+# The fix loop: when Build fails on the implementer's own finished push, the implementer is sent back to
+# the branch with the failures as input, at most twice per ready and once per commit. The decide job
+# reads only the API; the Fix job runs the implementer as implement.yml does, in its own concurrency
+# group, and checks the issue again before it acts. Set the repo variable FACTORY_FIX_LOOP to off to
+# switch the loop off.
+name: Fix
+# A workflow_run job's own head is main's commit, so the run's name carries the PR's head for the
+# trigger to count attempts by. Keep this exact form.
+run-name: Fix ${{ github.event.workflow_run.head_branch }} at ${{ github.event.workflow_run.head_sha }}
+
+on:
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+  checks: read
+  issues: read
+  pull-requests: read
+
+# One decision at a time per branch, so a second one sees the first run's Fix job. Never the
+# implementer's group: every Build completion starts a run here, and a newly pending run cancels the
+# one pending before it, which could be the owner's ready run.
+concurrency:
+  group: fix-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  decide:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+      issue: ${{ steps.decide.outputs.issue }}
+      head: ${{ steps.decide.outputs.head }}
+    steps:
+      - id: decide
+        uses: BerBevans/harness-poc/actions/fix-trigger@v0.19.0
+        with:
+          owner-user-ids: 19948387
+          implementer-app-slug: berbevans-factory-implementer
+          # The Build jobs a fix run may take; a failure in any other (the image build, say) is the owner's.
+          fix-jobs: Build, Mutation testing
+          loop: ${{ vars.FACTORY_FIX_LOOP }}
+
+  fix:
+    # The trigger counts attempts by this name.
+    name: Fix
+    needs: decide
+    if: needs.decide.outputs.run == 'true'
+    # The implementer's own group, so a fix run and a ready run never work on the branch at once.
+    concurrency:
+      group: implement-${{ needs.decide.outputs.issue }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: BerBevans/harness-poc/actions/implement@v0.19.0
+        with:
+          mode: fix
+          fix-issue: ${{ needs.decide.outputs.issue }}
+          fix-head: ${{ needs.decide.outputs.head }}
+          build-run-id: ${{ github.event.workflow_run.id }}
+          build-run-attempt: ${{ github.event.workflow_run.run_attempt }}
+          owner-user-ids: 19948387
+          factory-app-slugs: berbevans-factory-spec,berbevans-factory-implementer
+          app-client-id: ${{ vars.IMPLEMENTER_APP_CLIENT_ID }}
+          app-private-key: ${{ secrets.IMPLEMENTER_APP_PRIVATE_KEY }}
+          claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          otel-endpoint: ${{ vars.GRAFANA_OTLP_ENDPOINT }}
+          otel-headers: ${{ secrets.GRAFANA_OTLP_HEADERS }}
