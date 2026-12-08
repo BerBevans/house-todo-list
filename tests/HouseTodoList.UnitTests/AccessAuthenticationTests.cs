@@ -39,26 +39,35 @@ public sealed class AccessAuthenticationTests
         Assert.Equal(string.Empty, await response.Content.ReadAsStringAsync());
     }
 
-    [Fact]
-    public async Task ATokenThatFailsAnyCheckIsRefused()
+    [Theory]
+    [InlineData("signed with another key")]
+    [InlineData("from another issuer")]
+    [InlineData("for another audience")]
+    [InlineData("expired")]
+    [InlineData("with no email")]
+    [InlineData("not valid yet")]
+    [InlineData("with no start")]
+    [InlineData("with no expiry")]
+    public async Task ATokenThatFailsAnyCheckIsRefused(string failure)
     {
         using var app = await AccessApp.StartAsync();
         using var other = new StubIssuer();
-        string[] tokens =
-        [
-            app.Token(signer: other),
-            app.Token(issuer: "https://other.example.test"),
-            app.Token(audience: "another-access-application"),
-            app.Token(lifetime: TimeSpan.FromHours(-1)),
-            app.Token(email: null),
-        ];
-
-        foreach (var token in tokens)
+        var token = failure switch
         {
-            using var response = await app.SendWithTokenAsync("/nope", token);
+            "signed with another key" => app.Token(signer: other),
+            "from another issuer" => app.Token(issuer: "https://other.example.test"),
+            "for another audience" => app.Token(audience: "another-access-application"),
+            "expired" => app.Token(lifetime: TimeSpan.FromHours(-1)),
+            "with no email" => app.Token(email: null),
+            "not valid yet" => app.Token(startsIn: TimeSpan.FromMinutes(30)),
+            "with no start" => app.Token(hasStart: false),
+            "with no expiry" => app.Token(hasExpiry: false),
+            _ => throw new ArgumentOutOfRangeException(nameof(failure), failure, "Not a known bad token."),
+        };
 
-            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        }
+        using var response = await app.SendWithTokenAsync("/nope", token);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Theory]
@@ -125,12 +134,22 @@ public sealed class AccessAuthenticationTests
     }
 
     [Theory]
-    [InlineData(AccessAuthentication.IssuerKey)]
-    [InlineData(AccessAuthentication.KeysUrlKey)]
-    [InlineData(AccessAuthentication.AudienceKey)]
-    public void AMissingSettingStopsTheAppStartingAndNamesTheKey(string missing)
+    [InlineData(AccessAuthentication.IssuerKey, false)]
+    [InlineData(AccessAuthentication.KeysUrlKey, false)]
+    [InlineData(AccessAuthentication.AudienceKey, false)]
+    [InlineData(AccessAuthentication.IssuerKey, true)]
+    [InlineData(AccessAuthentication.KeysUrlKey, true)]
+    [InlineData(AccessAuthentication.AudienceKey, true)]
+    public void AMissingOrEmptySettingStopsTheAppStartingAndNamesTheKey(string missing, bool presentButEmpty)
     {
-        string[] args = ["--environment", "Testing", $"--Storage:DatabasePath={Path.Combine(Path.GetTempPath(), "never-created.db")}", .. AccessApp.Settings().Where(s => !s.StartsWith($"--{missing}=", StringComparison.Ordinal))];
+        string[] args =
+        [
+            "--environment",
+            "Testing",
+            $"--Storage:DatabasePath={Path.Combine(Path.GetTempPath(), "never-created.db")}",
+            .. AccessApp.Settings().Where(s => !s.StartsWith($"--{missing}=", StringComparison.Ordinal)),
+            .. presentButEmpty ? [$"--{missing}="] : Array.Empty<string>(),
+        ];
 
         var error = Assert.Throws<InvalidOperationException>(() => Program.BuildApp(args));
 

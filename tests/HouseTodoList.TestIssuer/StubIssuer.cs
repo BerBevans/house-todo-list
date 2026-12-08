@@ -40,8 +40,11 @@ public sealed class StubIssuer : IDisposable
         }
     }
 
-    /// <summary>Signs a token. A null email gives a token with no email claim, as a service token has.</summary>
-    public string CreateToken(string issuer, string audience, string? email, DateTimeOffset notBefore, DateTimeOffset expires)
+    /// <summary>
+    /// Signs a token. A null email gives a token with no email claim, as a service token has, and a null
+    /// start or expiry leaves that claim out.
+    /// </summary>
+    public string CreateToken(string issuer, string audience, string? email, DateTimeOffset? notBefore, DateTimeOffset? expires)
     {
         var claims = new Dictionary<string, object>();
         if (email is not null)
@@ -49,12 +52,12 @@ public sealed class StubIssuer : IDisposable
             claims["email"] = email;
         }
 
-        return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        return new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(new SecurityTokenDescriptor
         {
             Issuer = issuer,
             Audience = audience,
-            NotBefore = notBefore.UtcDateTime,
-            Expires = expires.UtcDateTime,
+            NotBefore = notBefore?.UtcDateTime,
+            Expires = expires?.UtcDateTime,
             Claims = claims,
             SigningCredentials = new SigningCredentials(new RsaSecurityKey(key) { KeyId = KeyId }, SecurityAlgorithms.RsaSha256),
         });

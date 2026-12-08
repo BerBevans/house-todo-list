@@ -59,15 +59,15 @@ internal static class AccessAuthentication
             ? value
             : throw new InvalidOperationException($"{key} is not configured. Set it, as no setting turns authentication off.");
 
-    /// <summary>Checks the lifetime against the injected clock. A token with no expiry is refused.</summary>
+    /// <summary>Checks the lifetime against the injected clock. A token with no expiry or no start is refused.</summary>
     private static bool IsCurrent(DateTime now, DateTime? notBefore, DateTime? expires) =>
-        expires > now && (notBefore is null || notBefore <= now);
+        expires > now && notBefore <= now;
 
     /// <summary>Takes the token from the Access header only. Without it the request is anonymous, and the Authorization header is never read.</summary>
     private static Task ReadAccessHeader(MessageReceivedContext context)
     {
         var header = context.Request.Headers[TokenHeader];
-        if (context.Request.Path == Program.HealthPath || StringValues.IsNullOrEmpty(header))
+        if (StringValues.IsNullOrEmpty(header))
         {
             context.NoResult();
         }
@@ -82,7 +82,7 @@ internal static class AccessAuthentication
     /// <summary>Refuses tokens with no email, such as service tokens.</summary>
     private static Task RequireEmail(TokenValidatedContext context)
     {
-        if (string.IsNullOrWhiteSpace(context.Principal?.FindFirst(EmailClaim)?.Value))
+        if (string.IsNullOrWhiteSpace(context.Principal!.FindFirst(EmailClaim)?.Value))
         {
             context.Fail("The token has no email claim.");
         }

@@ -55,9 +55,22 @@ internal sealed class AccessApp : IDisposable
         return access;
     }
 
-    /// <summary>A token the app should accept, unless a parameter is changed.</summary>
-    internal string Token(StubIssuer? signer = null, string issuer = Issuer, string audience = Audience, string? email = "owner1@example.com", TimeSpan? lifetime = null) =>
-        (signer ?? Stub).CreateToken(issuer, audience, email, Now.AddHours(-1), Now + (lifetime ?? TimeSpan.FromHours(1)));
+    /// <summary>A token the app should accept, unless a parameter is changed. A token starts an hour ago and lasts two.</summary>
+    internal string Token(
+        StubIssuer? signer = null,
+        string issuer = Issuer,
+        string audience = Audience,
+        string? email = "owner1@example.com",
+        TimeSpan? lifetime = null,
+        TimeSpan? startsIn = null,
+        bool hasStart = true,
+        bool hasExpiry = true) =>
+        (signer ?? Stub).CreateToken(
+            issuer,
+            audience,
+            email,
+            hasStart ? Now + (startsIn ?? TimeSpan.FromHours(-1)) : null,
+            hasExpiry ? Now + (lifetime ?? TimeSpan.FromHours(1)) : null);
 
     internal async Task<HttpResponseMessage> SendAsync(string path, HttpMethod? method = null, params (string Name, string Value)[] headers)
     {
