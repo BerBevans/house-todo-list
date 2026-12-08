@@ -85,6 +85,7 @@ Every request to the app, except the anonymous `/healthz` liveness check, must c
 6. Access's keys URL serves a bare JSON Web Key Set, not an OpenID Connect discovery document, so the app fetches and caches the keys itself, refreshed on a schedule and when a token's key id is unknown, through an `HttpClient` the tests can point at `TestIssuer`. *(Confirmed by the owner in the issue notes.)*
 7. The three settings are `Authentication:Issuer`, `Authentication:KeysUrl` and `Authentication:Audience`, required in every environment, so the existing `ProgramTests` that build the app need to supply them. Values for production are not put in `appsettings.Production.json` or the repo's deploy files by this ticket. *(Unconfirmed: the key names are my choice; failing at startup follows ADR 0007's "no setting turns it off".)*
 8. The token's `email` claim is required but not used for anything yet; #102 reads it. *(Unconfirmed: follows from the split.)*
+9. This stays one PR of up to 400 changed lines, because the owner applied `size-approved` on 8 December. *(Confirmed by the owner.)*
 
 ## Open questions
 
@@ -92,14 +93,22 @@ None.
 
 ## Size
 
-About 240 changed lines, under the 250 limit.
+About 390 changed lines, under the 400 the owner approved for this issue (`size-approved`). This is re-estimated from the implementer's branch, which stood at 432 changed lines, not from the earlier guess of 240.
 
-- Production code, about 75: JwtBearer setup with the header source, key fetching and configuration checks in Web (~55), the fallback policy and `/healthz` exemption (~8), and the deleted `WebPlaceholder` (~12 removed lines).
-- Test code, about 165: `TestIssuer` with its project file and signing helper (~60), the placeholder test's removal (~8) and unit tests for all 10 scenarios, at least as large as the production code (~95), including changes to the existing `ProgramTests` for the new settings.
+- Production code, about 130 (logic and wiring): JwtBearer setup, the header source, key fetching and configuration checks, the `BuildApp` hook for the keys `HttpClient`, the fallback policy and `/healthz` exemption, less the deleted `WebPlaceholder`, plus any small change needed to cover the four uncovered branches.
+- Tests, about 150: all 10 scenarios, with the five bad-token cases in one theory and the three ignored-source cases in another (about 60 fewer lines than the branch), plus about 15 for the four coverage cases and the changes to the existing `ProgramTests`.
+- Test infrastructure, about 80: `TestIssuer` with its project file and signing helper, and the test app host (`AccessApp`).
+- Configuration and docs, about 30.
 - Not counted: `packages.lock.json` for the new project.
+
+If the count is still above 400 after the reductions in the notes, stop as `too-big`; the owner will decide on `size-override`.
 
 ## Notes for the implementer
 
+- Round 8 instructions from the owner (8 December). Do these first, then count lines:
+  1. Fold the five bad-token cases (wrong key, wrong issuer, wrong audience, expired, no `email` claim) into one theory, and the three ignored-source cases (plain email header, `CF_Authorization` cookie, `Authorization: Bearer`) into another. Keep every case.
+  2. Cover the four uncovered branches in the bad-token handling. Product branch coverage on the PR was 92.86% against 100% on main, and the coverage check fails on it. Run coverage to find the branches, then add a case that reaches each, or remove code no test can reach. Don't leave a branch untested.
+  3. If the change is still above 400 changed lines, stop as `too-big`.
 - Follow [ADR 0007](docs/adr/0007-cloudflare-access-identity-with-a-member-allowlist.md) closely: the token is read from `Cf-Access-Jwt-Assertion`, not `Authorization`, and `email` is required. Validate signature, issuer, audience and expiry. The JwtBearer package is already approved in `Directory.Packages.props` and referenced by `HouseTodoList.Web.csproj`; no human-owned file needs changing for it.
 - This is the first slice of the sixth-round spec, whose scenarios 5, 6, 7, 9, 10, 12 and 13 map here as 2, 3, 4, 8, 10, 6 and 6. Scenarios 1 to 4, 8 and 11 belong to #102 and #103.
 - `Program.BuildApp` (`src/HouseTodoList.Web/Program.cs`) currently adds health checks and storage, seeds, and maps `/healthz`. Register everything there. `Program` is `internal`, with `InternalsVisibleTo` for the unit tests. `BuildApp(string[] args)` gives tests no way to swap the key-fetching `HttpClient`; add the smallest hook that does (for example an optional parameter, or a service the tests replace), and keep production on the same code path. Core must not see `HttpClient` or any token type.
