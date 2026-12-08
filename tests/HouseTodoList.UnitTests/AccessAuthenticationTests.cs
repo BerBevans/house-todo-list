@@ -40,72 +40,37 @@ public sealed class AccessAuthenticationTests
     }
 
     [Fact]
-    public async Task ATokenSignedWithADifferentKeyIsRefused()
+    public async Task ATokenThatFailsAnyCheckIsRefused()
     {
         using var app = await AccessApp.StartAsync();
         using var other = new StubIssuer();
+        string[] tokens =
+        [
+            app.Token(signer: other),
+            app.Token(issuer: "https://other.example.test"),
+            app.Token(audience: "another-access-application"),
+            app.Token(lifetime: TimeSpan.FromHours(-1)),
+            app.Token(email: null),
+        ];
 
-        await AssertRefused(app, app.Token(signer: other));
+        foreach (var token in tokens)
+        {
+            using var response = await app.SendWithTokenAsync("/nope", token);
+
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        }
     }
 
-    [Fact]
-    public async Task ATokenFromAnotherIssuerIsRefused()
+    [Theory]
+    [InlineData("Cf-Access-Authenticated-User-Email", "owner1@example.com")]
+    [InlineData("Cookie", "CF_Authorization={token}")]
+    [InlineData("Authorization", "Bearer {token}")]
+    public async Task ATokenOrEmailInAnyOtherPlaceIsIgnored(string header, string value)
     {
+        ArgumentNullException.ThrowIfNull(value);
         using var app = await AccessApp.StartAsync();
 
-        await AssertRefused(app, app.Token(issuer: "https://other.example.test"));
-    }
-
-    [Fact]
-    public async Task ATokenForAnotherAudienceIsRefused()
-    {
-        using var app = await AccessApp.StartAsync();
-
-        await AssertRefused(app, app.Token(audience: "another-access-application"));
-    }
-
-    [Fact]
-    public async Task AnExpiredTokenIsRefused()
-    {
-        using var app = await AccessApp.StartAsync();
-
-        await AssertRefused(app, app.Token(lifetime: TimeSpan.FromHours(-1)));
-    }
-
-    [Fact]
-    public async Task ATokenWithNoEmailIsRefused()
-    {
-        using var app = await AccessApp.StartAsync();
-
-        await AssertRefused(app, app.Token(email: null));
-    }
-
-    [Fact]
-    public async Task ThePlainEmailHeaderIsIgnored()
-    {
-        using var app = await AccessApp.StartAsync();
-
-        using var response = await app.SendAsync("/nope", null, ("Cf-Access-Authenticated-User-Email", "owner1@example.com"));
-
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task TheAccessCookieIsIgnored()
-    {
-        using var app = await AccessApp.StartAsync();
-
-        using var response = await app.SendAsync("/nope", null, ("Cookie", $"CF_Authorization={app.Token()}"));
-
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task ATokenInTheAuthorizationHeaderIsIgnored()
-    {
-        using var app = await AccessApp.StartAsync();
-
-        using var response = await app.SendAsync("/nope", null, ("Authorization", $"Bearer {app.Token()}"));
+        using var response = await app.SendAsync("/nope", null, (header, value.Replace("{token}", app.Token(), StringComparison.Ordinal)));
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -135,24 +100,16 @@ public sealed class AccessAuthenticationTests
     }
 
     [Fact]
-    public async Task TheHealthCheckAnswersEvenWithAnExpiredToken()
-    {
-        using var app = await AccessApp.StartAsync();
-
-        using var response = await app.SendWithTokenAsync(Program.HealthPath, app.Token(lifetime: TimeSpan.FromHours(-1)));
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task TheHealthCheckAnswersEvenWithAWronglySignedToken()
+    public async Task TheHealthCheckAnswersEvenWithABadToken()
     {
         using var app = await AccessApp.StartAsync();
         using var other = new StubIssuer();
 
-        using var response = await app.SendWithTokenAsync(Program.HealthPath, app.Token(signer: other));
+        using var expired = await app.SendWithTokenAsync(Program.HealthPath, app.Token(lifetime: TimeSpan.FromHours(-1)));
+        using var wrongKey = await app.SendWithTokenAsync(Program.HealthPath, app.Token(signer: other));
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, expired.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, wrongKey.StatusCode);
     }
 
     [Fact]
@@ -178,12 +135,5 @@ public sealed class AccessAuthenticationTests
         var error = Assert.Throws<InvalidOperationException>(() => Program.BuildApp(args));
 
         Assert.Contains(missing, error.Message, StringComparison.Ordinal);
-    }
-
-    private static async Task AssertRefused(AccessApp app, string token)
-    {
-        using var response = await app.SendWithTokenAsync("/nope", token).ConfigureAwait(false);
-
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 }
