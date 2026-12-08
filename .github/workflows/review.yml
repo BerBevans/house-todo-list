@@ -1,0 +1,29 @@
+# The reviewer agent, in its advise phase: it reviews each factory PR against its issue's spec and
+# keeps its findings in the job summary and an artifact, never on the PR, so they can't anchor the
+# owner's review. It holds no write token. Never move this to pull_request_target.
+name: Review
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize]
+
+permissions:
+  contents: read
+  issues: read
+
+concurrency:
+  group: review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: startsWith(github.head_ref, 'factory/issue-') && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: BerBevans/harness-poc/actions/review@v0.18.0
+        with:
+          owner-user-ids: 19948387
+          claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          otel-endpoint: ${{ vars.GRAFANA_OTLP_ENDPOINT }}
+          otel-headers: ${{ secrets.GRAFANA_OTLP_HEADERS }}
