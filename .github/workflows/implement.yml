@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: BerBevans/harness-poc/actions/implement@v0.17.4
+      - uses: BerBevans/harness-poc/actions/implement@v0.18.0
         with:
           owner-user-ids: 19948387
           factory-app-slugs: berbevans-factory-spec,berbevans-factory-implementer
