@@ -1,0 +1,11 @@
+@page
+@model HouseTodoList.Web.Pages.IndexModel
+<h1>Home</h1>
+@if (Model.Email is not null)
+{
+    <p>Signed in as @Model.Email</p>
+}
+else
+{
+    <p>No email</p>
+}

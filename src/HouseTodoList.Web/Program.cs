@@ -24,6 +24,7 @@ internal static class Program
     {
         var builder = WebApplication.CreateBuilder(args);
         builder.Services.AddHealthChecks();
+        builder.Services.AddRazorPages();
         builder.Services.AddStorage(builder.Configuration[StorageExtensions.DatabasePathKey]);
         builder.Services.AddAccessAuthentication(builder.Configuration);
         configureServices?.Invoke(builder.Services);
@@ -34,6 +35,7 @@ internal static class Program
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapHealthChecks(HealthPath).AllowAnonymous();
+        app.MapRazorPages();
         return app;
     }
 
