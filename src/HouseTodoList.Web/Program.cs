@@ -27,14 +27,27 @@ internal static class Program
         builder.Services.AddHealthChecks();
         builder.Services.AddStorage(builder.Configuration[StorageExtensions.DatabasePathKey]);
         builder.Services.AddAccessAuthentication(builder.Configuration);
+        builder.Services.AddScoped<HouseMembership>();
+        builder.Services.AddRazorPages();
         configureServices?.Invoke(builder.Services);
 
         var app = builder.Build();
         app.Services.MigrateAndSeedStorage();
         SeedMembers(app);
+
+        // The gate shows its holding page by sending the request through the whole pipeline again, so it needs the start of it.
+        var pipeline = new MembershipGate.PipelineStart();
+        app.Use(next =>
+        {
+            pipeline.Run = next;
+            return next;
+        });
+        app.UseRouting();
         app.UseAuthentication();
         app.UseAuthorization();
+        app.UseMiddleware<MembershipGate>(pipeline);
         app.MapHealthChecks(HealthPath).AllowAnonymous();
+        app.MapRazorPages();
         return app;
     }
 

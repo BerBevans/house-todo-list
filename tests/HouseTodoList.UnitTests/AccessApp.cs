@@ -23,7 +23,7 @@ internal sealed class AccessApp : IDisposable
     private readonly HttpClient client;
     private readonly KeysHandler keys;
 
-    private AccessApp(string[] settings)
+    private AccessApp(string[] settings, Action<WebApplication>? map)
     {
         keys = new KeysHandler(Stub);
         string[] args = ["--environment", "Testing", "--urls", "http://127.0.0.1:0", $"--Storage:DatabasePath={Path.Combine(folder, "house-todo.db")}", .. settings];
@@ -32,12 +32,16 @@ internal sealed class AccessApp : IDisposable
             services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));
             services.AddHttpClient(AccessAuthentication.KeysHttpClientName).ConfigurePrimaryHttpMessageHandler(() => keys);
         });
+        map?.Invoke(app);
         client = new HttpClient();
     }
 
     internal StubIssuer Stub { get; } = new();
 
     internal IReadOnlyList<Uri> KeyRequests => keys.Requests;
+
+    /// <summary>Settings that make the default token's email, owner1@example.com, the house's owner.</summary>
+    internal static string[] OwnerSettings { get; } = ["--Members:0:Email=owner1@example.com", "--Members:0:Role=Owner"];
 
     /// <summary>The three authentication settings, each as a command-line argument.</summary>
     internal static string[] Settings(string issuer = Issuer, string keysUrl = KeysUrl, string audience = Audience) =>
@@ -47,9 +51,12 @@ internal sealed class AccessApp : IDisposable
         $"--{AccessAuthentication.AudienceKey}={audience}",
     ];
 
-    internal static async Task<AccessApp> StartAsync(params string[] settings)
+    internal static Task<AccessApp> StartAsync(params string[] settings) => StartAsync(null, settings);
+
+    /// <summary>Starts the app after <paramref name="map"/> has added test-only endpoints to it.</summary>
+    internal static async Task<AccessApp> StartAsync(Action<WebApplication>? map, params string[] settings)
     {
-        var access = new AccessApp(settings.Length == 0 ? Settings() : settings);
+        var access = new AccessApp(settings.Length == 0 ? Settings() : settings, map);
         await access.app.StartAsync().ConfigureAwait(false);
         access.client.BaseAddress = new Uri(access.app.Urls.Single());
         return access;
