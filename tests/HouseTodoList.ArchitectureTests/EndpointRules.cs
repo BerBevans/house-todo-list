@@ -51,7 +51,7 @@ public sealed class EndpointRules : IDisposable
 
         Assert.True(
             unlisted.Count == 0,
-            $"These endpoints allow anonymous access but are not in {nameof(AnonymousRoutes)}: {string.Join(", ", unlisted)}. Remove AllowAnonymous or ShortCircuit, or list the route if it must be public.");
+            $"These endpoints allow anonymous access but {nameof(AnonymousRoutes)} doesn't account for them (each listed route may have one endpoint): {string.Join(", ", unlisted)}. Remove AllowAnonymous or ShortCircuit, or list the route if it must be public.");
     }
 
     [Fact]
@@ -90,8 +90,9 @@ public sealed class EndpointRules : IDisposable
         app.MapGet("/not-listed", () => "open").AllowAnonymous();
         app.MapGet("/short-circuit", () => "open").ShortCircuit();
         app.MapGet("/signed-in-only", () => "closed");
+        app.MapPost(Program.HealthPath, () => "open").AllowAnonymous();
 
-        Assert.Equal(["/not-listed", "/short-circuit"], UnlistedAnonymousEndpoints(app));
+        Assert.Equal(["/healthz (2 endpoints)", "/not-listed", "/short-circuit"], UnlistedAnonymousEndpoints(app));
     }
 
     [Fact]
@@ -111,11 +112,16 @@ public sealed class EndpointRules : IDisposable
         Directory.Delete(folder, recursive: true);
     }
 
+    /// <summary>
+    /// The anonymous endpoints the list doesn't account for: any whose route isn't listed, and any listed route
+    /// with more than one, so a second handler can't be opened at a listed route without changing this file.
+    /// </summary>
     private static List<string> UnlistedAnonymousEndpoints(WebApplication app) =>
         Endpoints(app)
             .Where(AllowsAnonymous)
-            .Select(Name)
-            .Where(name => !AnonymousRoutes.Contains(name, StringComparer.Ordinal))
+            .GroupBy(Name, StringComparer.Ordinal)
+            .Where(route => !AnonymousRoutes.Contains(route.Key, StringComparer.Ordinal) || route.Count() > 1)
+            .Select(route => route.Count() > 1 ? $"{route.Key} ({route.Count()} endpoints)" : route.Key)
             .ToList();
 
     /// <summary>
