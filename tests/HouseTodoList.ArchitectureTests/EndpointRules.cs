@@ -75,6 +75,14 @@ public sealed class EndpointRules : IDisposable
     }
 
     [Fact]
+    public void TheAppIsNamedAfterTheWebAssembly()
+    {
+        // Razor Pages finds pages in the application's assembly. Named after the test host instead, the app has
+        // no pages here and these rules would pass without seeing them.
+        Assert.Equal(typeof(Program).Assembly.GetName().Name, app.Environment.ApplicationName);
+    }
+
+    [Fact]
     public void EveryListedRouteIsAnEndpoint()
     {
         var routes = Endpoints(app).OfType<RouteEndpoint>().Select(e => e.RoutePattern.RawText).ToHashSet(StringComparer.Ordinal);

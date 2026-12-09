@@ -22,7 +22,8 @@ internal static class Program
     /// </summary>
     internal static WebApplication BuildApp(string[] args, Action<IServiceCollection>? configureServices = null)
     {
-        var builder = WebApplication.CreateBuilder(args);
+        // Named after this assembly, not the entry one, so Razor Pages finds its pages when a test host builds the app.
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ApplicationName = typeof(Program).Assembly.GetName().Name });
         builder.Services.AddHealthChecks();
         builder.Services.AddStorage(builder.Configuration[StorageExtensions.DatabasePathKey]);
         builder.Services.AddAccessAuthentication(builder.Configuration);
