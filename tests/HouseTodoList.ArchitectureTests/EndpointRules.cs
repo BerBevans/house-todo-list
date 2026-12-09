@@ -13,6 +13,9 @@ namespace HouseTodoList.ArchitectureTests;
 /// Every endpoint needs a signed-in user unless its route is listed in <see cref="AnonymousRoutes"/> (ADR 0007).
 /// Access lets any Google account through, so an endpoint opened by mistake would show the house to a stranger.
 /// To open an endpoint on purpose, add its route to the list in a PR the owner reviews.
+/// Known limits: these rules check what each endpoint's policy requires, not how it is evaluated. A custom
+/// authorization handler or result handler that lets requests through, or middleware that answers before
+/// authentication runs (static files, say), isn't caught here.
 /// </summary>
 public sealed class EndpointRules : IDisposable
 {
@@ -48,7 +51,7 @@ public sealed class EndpointRules : IDisposable
 
         Assert.True(
             unlisted.Count == 0,
-            $"These endpoints allow anonymous access but are not in {nameof(AnonymousRoutes)}: {string.Join(", ", unlisted)}. Remove AllowAnonymous, or list the route if it must be public.");
+            $"These endpoints allow anonymous access but are not in {nameof(AnonymousRoutes)}: {string.Join(", ", unlisted)}. Remove AllowAnonymous or ShortCircuit, or list the route if it must be public.");
     }
 
     [Fact]
@@ -85,9 +88,10 @@ public sealed class EndpointRules : IDisposable
     public void AnUnlistedAnonymousEndpointIsReported()
     {
         app.MapGet("/not-listed", () => "open").AllowAnonymous();
+        app.MapGet("/short-circuit", () => "open").ShortCircuit();
         app.MapGet("/signed-in-only", () => "closed");
 
-        Assert.Equal(["/not-listed"], UnlistedAnonymousEndpoints(app));
+        Assert.Equal(["/not-listed", "/short-circuit"], UnlistedAnonymousEndpoints(app));
     }
 
     [Fact]
@@ -150,7 +154,14 @@ public sealed class EndpointRules : IDisposable
     private static bool RequiresASignedInUser(AuthorizationPolicy? policy) =>
         policy?.Requirements.OfType<DenyAnonymousAuthorizationRequirement>().Any() == true;
 
-    private static bool AllowsAnonymous(Endpoint endpoint) => endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null;
+    /// <summary>
+    /// True if anyone can reach the endpoint: it allows anonymous access, or it short-circuits, which runs it
+    /// in routing, before authorization. The short-circuit metadata type isn't public, so it is matched by
+    /// name; <see cref="AnUnlistedAnonymousEndpointIsReported"/> fails if a framework update renames it.
+    /// </summary>
+    private static bool AllowsAnonymous(Endpoint endpoint) =>
+        endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null
+        || endpoint.Metadata.Any(item => item.GetType().FullName == "Microsoft.AspNetCore.Routing.ShortCircuit.ShortCircuitMetadata");
 
     private static string Name(Endpoint endpoint) =>
         endpoint is RouteEndpoint route ? route.RoutePattern.RawText ?? "" : endpoint.DisplayName ?? "(unnamed endpoint)";
