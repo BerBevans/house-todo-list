@@ -35,6 +35,8 @@ jobs:
       run: ${{ steps.decide.outputs.run }}
       issue: ${{ steps.decide.outputs.issue }}
       head: ${{ steps.decide.outputs.head }}
+      notify: ${{ steps.decide.outputs.notify }}
+      notice: ${{ steps.decide.outputs.notice }}
     steps:
       - id: decide
         uses: BerBevans/harness-poc/actions/fix-trigger@v0.20.0
@@ -71,3 +73,21 @@ jobs:
           claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           otel-endpoint: ${{ vars.GRAFANA_OTLP_ENDPOINT }}
           otel-headers: ${{ secrets.GRAFANA_OTLP_HEADERS }}
+
+  notice:
+    # Not named Fix and outside the implementer's group: it posts a fixed comment and runs no agent.
+    name: Notice
+    needs: decide
+    if: needs.decide.outputs.notify == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: BerBevans/harness-poc/actions/fix-notice@v0.20.0
+        with:
+          issue: ${{ needs.decide.outputs.issue }}
+          head: ${{ needs.decide.outputs.head }}
+          notice: ${{ needs.decide.outputs.notice }}
+          build-run-id: ${{ github.event.workflow_run.id }}
+          build-run-attempt: ${{ github.event.workflow_run.run_attempt }}
+          app-client-id: ${{ vars.IMPLEMENTER_APP_CLIENT_ID }}
+          app-private-key: ${{ secrets.IMPLEMENTER_APP_PRIVATE_KEY }}
