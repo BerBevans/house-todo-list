@@ -2,6 +2,7 @@ using HouseTodoList.Core;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace HouseTodoList.Web;
 
@@ -10,15 +11,14 @@ namespace HouseTodoList.Web;
 /// is the only thing between a stranger and the house's data. It sits after authorization and refuses a
 /// non-member before any endpoint runs, by showing the holding page with a 403.
 /// </summary>
-internal sealed class MembershipGate(RequestDelegate next, Lazy<RequestDelegate> holdingPage)
+internal sealed class MembershipGate(RequestDelegate next, RequestDelegate holdingPage)
 {
     /// <summary>The holding page's route, the one path a non-member may reach. Matched whole, never as a prefix.</summary>
     internal const string HoldingPagePath = "/not-invited";
 
-    public async Task InvokeAsync(HttpContext context, HouseMembership membership)
+    public async Task InvokeAsync(HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(membership);
 
         if (context.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() is not null
             || context.Request.Path.Equals(HoldingPagePath, StringComparison.OrdinalIgnoreCase))
@@ -27,6 +27,7 @@ internal sealed class MembershipGate(RequestDelegate next, Lazy<RequestDelegate>
             return;
         }
 
+        var membership = context.RequestServices.GetRequiredService<HouseMembership>();
         var email = AccessAuthentication.EmailOf(context.User);
         if (email is not null && await membership.FindMemberAsync(email, context.RequestAborted).ConfigureAwait(false) is not null)
         {
@@ -49,7 +50,7 @@ internal sealed class MembershipGate(RequestDelegate next, Lazy<RequestDelegate>
         context.Request.Method = HttpMethods.Get;
         try
         {
-            await holdingPage.Value(context).ConfigureAwait(false);
+            await holdingPage(context).ConfigureAwait(false);
         }
         finally
         {

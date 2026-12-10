@@ -41,7 +41,7 @@ internal static class Program
         app.UseRouting();
         app.UseAuthentication();
         app.UseAuthorization();
-        app.UseMiddleware<MembershipGate>(new Lazy<RequestDelegate>(() => HoldingPageBranch(app)));
+        app.Use(next => new MembershipGate(next, HoldingPageBranch(app)).InvokeAsync);
         app.MapHealthChecks(HealthPath).AllowAnonymous();
         app.MapRazorPages();
         return app;
@@ -51,8 +51,8 @@ internal static class Program
     /// A branch of its own for the gate's holding page, built as UseExceptionHandler builds its own: routing and an
     /// empty set of endpoints of its own. It is given the app's global endpoint route builder, so it matches the
     /// endpoints the app maps (here the holding page) and maps none itself. It starts after the gate, so the
-    /// request it runs again never reaches the gate. The gate builds it on the first refusal, once every endpoint is
-    /// mapped, because routing takes the list of endpoint data sources when it is built.
+    /// request it runs again never reaches the gate. It is built when the app's pipeline is built, once every
+    /// endpoint is mapped, because routing takes the list of endpoint data sources when it is built.
     /// </summary>
     private static RequestDelegate HoldingPageBranch(WebApplication app)
     {

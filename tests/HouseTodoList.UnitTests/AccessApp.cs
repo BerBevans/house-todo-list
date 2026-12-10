@@ -98,6 +98,8 @@ internal sealed class AccessApp : IDisposable
     internal (IReadOnlyList<string?> Served, IReadOnlyList<string?> Registered) EndpointRoutes()
     {
         var served = app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().Select(e => e.RoutePattern.RawText).ToList();
+        // The DI source does not list endpoints a branch maps through its own data source (checked by calling
+        // MapRazorPages() on the branch: the DI list stayed the same), so the registered sources are read as well.
         var options = app.Services.GetRequiredService<IOptions<RouteOptions>>().Value;
         var sources = (IEnumerable<EndpointDataSource>)typeof(RouteOptions)
             .GetProperty("EndpointDataSources", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!
