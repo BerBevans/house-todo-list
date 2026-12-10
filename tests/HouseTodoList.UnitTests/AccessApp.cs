@@ -20,6 +20,7 @@ internal sealed class AccessApp : IDisposable
 
     private readonly string folder = Directory.CreateTempSubdirectory("house-todo-list-").FullName;
     private readonly WebApplication app;
+    private readonly HttpClientHandler handler = new() { AllowAutoRedirect = false, CheckCertificateRevocationList = true };
     private readonly HttpClient client;
     private readonly KeysHandler keys;
 
@@ -33,7 +34,7 @@ internal sealed class AccessApp : IDisposable
             services.AddHttpClient(AccessAuthentication.KeysHttpClientName).ConfigurePrimaryHttpMessageHandler(() => keys);
         });
         map?.Invoke(app);
-        client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
+        client = new HttpClient(handler, disposeHandler: false);
     }
 
     internal StubIssuer Stub { get; } = new();
@@ -96,6 +97,7 @@ internal sealed class AccessApp : IDisposable
     public void Dispose()
     {
         client.Dispose();
+        handler.Dispose();
         ((IDisposable)app).Dispose();
         keys.Dispose();
         Stub.Dispose();
