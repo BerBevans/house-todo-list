@@ -35,20 +35,25 @@ internal static class Program
         app.Services.MigrateAndSeedStorage();
         SeedMembers(app);
 
-        // The gate shows its holding page by sending the request through the whole pipeline again, so it needs the start of it.
-        var pipeline = new MembershipGate.PipelineStart();
-        app.Use(next =>
-        {
-            pipeline.Run = next;
-            return next;
-        });
         app.UseRouting();
         app.UseAuthentication();
         app.UseAuthorization();
-        app.UseMiddleware<MembershipGate>(pipeline);
+        app.UseMiddleware<MembershipGate>(HoldingPageBranch(app));
         app.MapHealthChecks(HealthPath).AllowAnonymous();
         app.MapRazorPages();
         return app;
+    }
+
+    /// <summary>
+    /// A branch of its own for the gate's holding page, built as UseExceptionHandler builds its own: routing and the
+    /// page's endpoint. It starts after the gate, so the request it runs again never reaches the gate.
+    /// </summary>
+    private static RequestDelegate HoldingPageBranch(WebApplication app)
+    {
+        var branch = ((IApplicationBuilder)app).New();
+        branch.UseRouting();
+        branch.UseEndpoints(_ => { });
+        return branch.Build();
     }
 
     /// <summary>Stores the members listed in configuration. A failure is logged and thrown, so the app does not start.</summary>

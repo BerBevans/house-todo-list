@@ -33,7 +33,7 @@ internal sealed class AccessApp : IDisposable
             services.AddHttpClient(AccessAuthentication.KeysHttpClientName).ConfigurePrimaryHttpMessageHandler(() => keys);
         });
         map?.Invoke(app);
-        client = new HttpClient();
+        client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
     }
 
     internal StubIssuer Stub { get; } = new();

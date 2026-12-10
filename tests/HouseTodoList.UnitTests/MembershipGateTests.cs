@@ -38,6 +38,7 @@ public sealed class MembershipGateTests
     [InlineData("/")]
     [InlineData("/not-invited")]
     [InlineData("/NOT-INVITED")]
+    [InlineData("/nope")]
     public async Task ANonMemberGetsTheHoldingPageAndA403WithNothingAboutTheHouse(string path)
     {
         using var app = await AccessApp.StartAsync(HouseSettings);
@@ -46,6 +47,7 @@ public sealed class MembershipGateTests
         var body = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Null(response.Headers.Location);
         Assert.Contains("stranger@example.com", body, StringComparison.Ordinal);
         Assert.Contains(NotInvited, body, StringComparison.Ordinal);
         Assert.Contains(Logout, body, StringComparison.Ordinal);
@@ -64,8 +66,10 @@ public sealed class MembershipGateTests
         using var post = await app.SendAsync("/probe", HttpMethod.Post, (AccessAuthentication.TokenHeader, token));
 
         Assert.Equal(HttpStatusCode.Forbidden, unknown.StatusCode);
+        Assert.Null(unknown.Headers.Location);
         Assert.Contains(NotInvited, await unknown.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.Forbidden, post.StatusCode);
+        Assert.Null(post.Headers.Location);
         Assert.Contains(NotInvited, await post.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.Equal(0, runs);
     }
@@ -116,19 +120,24 @@ public sealed class MembershipGateTests
     }
 
     [Theory]
-    [InlineData("owner1@example.com")]
-    [InlineData("stranger@example.com")]
-    public async Task BothPagesWorkOnAPhone(string email)
+    [InlineData("owner1@example.com", HttpStatusCode.OK, "Signed in as owner1@example.com")]
+    [InlineData("stranger@example.com", HttpStatusCode.Forbidden, "stranger@example.com")]
+    public async Task BothPagesWorkOnAPhone(string email, HttpStatusCode status, string text)
     {
         using var app = await AccessApp.StartAsync(HouseSettings);
 
         using var response = await app.SendWithTokenAsync("/", app.Token(email: email));
         var body = await response.Content.ReadAsStringAsync();
 
+        Assert.Equal(status, response.StatusCode);
+        Assert.Contains(text, body, StringComparison.Ordinal);
         Assert.Contains("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">", body, StringComparison.Ordinal);
-        Assert.Contains("rem", body, StringComparison.Ordinal);
-        Assert.Contains("min-height: 44px", body, StringComparison.Ordinal);
+        Assert.Matches(Rule("body", "font-size: 1rem"), body);
+        Assert.Matches(@"<a class=""signout"" href=""/cdn-cgi/access/logout"">", body);
+        Assert.Matches(Rule(@"\.signout", "min-height: 44px"), body);
     }
+
+    private static string Rule(string selector, string declaration) => $@"{selector}\s*\{{[^}}]*{declaration}";
 
     [Fact]
     public async Task AMembersUnknownPathIsStillA404WithoutTheHoldingPage()
@@ -139,6 +148,7 @@ public sealed class MembershipGateTests
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.DoesNotContain(NotInvited, await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Null(response.Headers.Location);
     }
 
     [Theory]
@@ -160,6 +170,7 @@ public sealed class MembershipGateTests
         using var member = await app.SendWithTokenAsync(path, app.Token());
 
         Assert.Equal(HttpStatusCode.Forbidden, stranger.StatusCode);
+        Assert.Null(stranger.Headers.Location);
         Assert.Contains(NotInvited, await stranger.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.Equal(0, refusedRuns);
         Assert.Equal(HttpStatusCode.OK, member.StatusCode);
