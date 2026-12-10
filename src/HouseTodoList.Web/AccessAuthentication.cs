@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -22,6 +23,9 @@ internal static class AccessAuthentication
     internal const string KeysHttpClientName = "AccessKeys";
 
     private const string EmailClaim = "email";
+
+    /// <summary>The email the verified token carries, as Access sent it, or null if there is none.</summary>
+    internal static string? EmailOf(ClaimsPrincipal user) => user.FindFirst(EmailClaim)?.Value;
 
     /// <summary>Requires a valid token on every endpoint that doesn't opt out with AllowAnonymous. Throws if the settings are missing.</summary>
     internal static IServiceCollection AddAccessAuthentication(this IServiceCollection services, IConfiguration configuration)

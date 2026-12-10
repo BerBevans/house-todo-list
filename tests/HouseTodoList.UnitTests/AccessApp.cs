@@ -1,8 +1,11 @@
 using System.Net;
+using System.Reflection;
 using HouseTodoList.TestIssuer;
 using HouseTodoList.Web;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace HouseTodoList.UnitTests;
 
@@ -20,10 +23,11 @@ internal sealed class AccessApp : IDisposable
 
     private readonly string folder = Directory.CreateTempSubdirectory("house-todo-list-").FullName;
     private readonly WebApplication app;
+    private readonly HttpClientHandler handler = new() { AllowAutoRedirect = false, CheckCertificateRevocationList = true };
     private readonly HttpClient client;
     private readonly KeysHandler keys;
 
-    private AccessApp(string[] settings)
+    private AccessApp(string[] settings, Action<WebApplication>? map)
     {
         keys = new KeysHandler(Stub);
         string[] args = ["--environment", "Testing", "--urls", "http://127.0.0.1:0", $"--Storage:DatabasePath={Path.Combine(folder, "house-todo.db")}", .. settings];
@@ -32,12 +36,16 @@ internal sealed class AccessApp : IDisposable
             services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));
             services.AddHttpClient(AccessAuthentication.KeysHttpClientName).ConfigurePrimaryHttpMessageHandler(() => keys);
         });
-        client = new HttpClient();
+        map?.Invoke(app);
+        client = new HttpClient(handler, disposeHandler: false);
     }
 
     internal StubIssuer Stub { get; } = new();
 
     internal IReadOnlyList<Uri> KeyRequests => keys.Requests;
+
+    /// <summary>Settings that make the default token's email, owner1@example.com, the house's owner.</summary>
+    internal static string[] OwnerSettings { get; } = ["--Members:0:Email=owner1@example.com", "--Members:0:Role=Owner"];
 
     /// <summary>The three authentication settings, each as a command-line argument.</summary>
     internal static string[] Settings(string issuer = Issuer, string keysUrl = KeysUrl, string audience = Audience) =>
@@ -47,9 +55,12 @@ internal sealed class AccessApp : IDisposable
         $"--{AccessAuthentication.AudienceKey}={audience}",
     ];
 
-    internal static async Task<AccessApp> StartAsync(params string[] settings)
+    internal static Task<AccessApp> StartAsync(params string[] settings) => StartAsync(null, settings);
+
+    /// <summary>Starts the app after <paramref name="map"/> has added test-only endpoints to it.</summary>
+    internal static async Task<AccessApp> StartAsync(Action<WebApplication>? map, params string[] settings)
     {
-        var access = new AccessApp(settings.Length == 0 ? Settings() : settings);
+        var access = new AccessApp(settings.Length == 0 ? Settings() : settings, map);
         await access.app.StartAsync().ConfigureAwait(false);
         access.client.BaseAddress = new Uri(access.app.Urls.Single());
         return access;
@@ -83,12 +94,28 @@ internal sealed class AccessApp : IDisposable
         return await client.SendAsync(request).ConfigureAwait(false);
     }
 
+    /// <summary>The routes of the endpoints in the app's <see cref="EndpointDataSource"/> and, separately, in the data sources in the route options.</summary>
+    internal (IReadOnlyList<string?> Served, IReadOnlyList<string?> Registered) EndpointRoutes()
+    {
+        var served = app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().Select(e => e.RoutePattern.RawText).ToList();
+        // The DI source does not list endpoints a branch maps through its own data source (checked by calling
+        // MapRazorPages() on the branch: the DI list stayed the same), so the registered sources are read as well.
+        var options = app.Services.GetRequiredService<IOptions<RouteOptions>>().Value;
+        var sources = (IEnumerable<EndpointDataSource>)typeof(RouteOptions)
+            .GetProperty("EndpointDataSources", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!
+            .GetValue(options)!;
+        var registered = sources
+            .SelectMany(source => source.Endpoints).OfType<RouteEndpoint>().Select(e => e.RoutePattern.RawText).ToList();
+        return (served, registered);
+    }
+
     internal Task<HttpResponseMessage> SendWithTokenAsync(string path, string token) =>
         SendAsync(path, null, (AccessAuthentication.TokenHeader, token));
 
     public void Dispose()
     {
         client.Dispose();
+        handler.Dispose();
         ((IDisposable)app).Dispose();
         keys.Dispose();
         Stub.Dispose();

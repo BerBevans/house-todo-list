@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>House Todo List</title>
+    <style>
+        body { font-family: system-ui, sans-serif; font-size: 1rem; line-height: 1.5; margin: 0; padding: 1rem; }
+        main { max-width: 40rem; margin: 0 auto; }
+        h1 { font-size: 1.5rem; }
+        .signout { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+        @@media (min-width: 40rem) { body { padding: 2rem; } }
+    </style>
+</head>
+<body>
+    <main>
+        @RenderBody()
+        <p>Signed in as @AccessAuthentication.EmailOf(User)</p>
+        <a class="signout" href="/cdn-cgi/access/logout">Sign out</a>
+    </main>
+</body>
+</html>

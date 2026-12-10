@@ -9,7 +9,7 @@ public sealed class AccessAuthenticationTests
     [Fact]
     public async Task AValidTokenGetsPastAuthentication()
     {
-        using var app = await AccessApp.StartAsync();
+        using var app = await AccessApp.StartAsync([.. AccessApp.Settings(), .. AccessApp.OwnerSettings]);
 
         using var response = await app.SendWithTokenAsync("/nope", app.Token());
 
@@ -124,7 +124,7 @@ public sealed class AccessAuthenticationTests
     [Fact]
     public async Task OnlyTokensForTheConfiguredValuesAreAccepted()
     {
-        using var app = await AccessApp.StartAsync(AccessApp.Settings(issuer: "https://other.example.test", audience: "another-access-application"));
+        using var app = await AccessApp.StartAsync([.. AccessApp.Settings(issuer: "https://other.example.test", audience: "another-access-application"), .. AccessApp.OwnerSettings]);
 
         using var oldValues = await app.SendWithTokenAsync("/nope", app.Token());
         using var newValues = await app.SendWithTokenAsync("/nope", app.Token(issuer: "https://other.example.test", audience: "another-access-application"));

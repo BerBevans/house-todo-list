@@ -1,0 +1,7 @@
+@page "/not-invited"
+@{
+    // For someone Access let in who isn't a member. It does no lookup and shows only the token's email.
+    Response.StatusCode = StatusCodes.Status403Forbidden;
+}
+<h1>Not invited yet</h1>
+<p>You haven't been invited to a house yet. Ask the people in your house to add this email.</p>
