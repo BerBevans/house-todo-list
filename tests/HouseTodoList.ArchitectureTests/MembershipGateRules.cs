@@ -86,7 +86,7 @@ public sealed class MembershipGateRules : IAsyncLifetime, IDisposable
     }
 
     [Fact]
-    public async Task TheWalkCoversEveryPageAndAMemberGetsIn()
+    public async Task TheWalkFindsTheHomeAndHoldingPagesAndAMemberGetsIn()
     {
         // Guards the walk itself: if it found no pages, or the gate refused everyone, the test above would prove nothing.
         var paths = Requests(app).Select(request => request.Path).ToHashSet(StringComparer.Ordinal);
