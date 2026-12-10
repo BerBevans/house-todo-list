@@ -25,16 +25,6 @@ public sealed class MembershipGateRules : IAsyncLifetime, IDisposable
 
     private static readonly string[] MethodsForEndpointsWithoutAMethodList = ["GET", "POST"];
 
-    /// <summary>
-    /// Requests the gate doesn't refuse yet, each with its issue. Either answer is accepted for them, so the factory's
-    /// fix doesn't turn this owner-only test red. Remove an entry once its fix is merged.
-    /// </summary>
-    private static readonly (string Method, string Path)[] KnownGaps =
-    [
-        // #122: the holding page's exemption matches the path whatever the method.
-        ("POST", "/not-invited"),
-    ];
-
     private readonly string folder = Directory.CreateTempSubdirectory("house-todo-list-gate-").FullName;
     private readonly StubIssuer issuer = new();
     private readonly HttpClientHandler handler = new() { AllowAutoRedirect = false, CheckCertificateRevocationList = true };
@@ -70,7 +60,7 @@ public sealed class MembershipGateRules : IAsyncLifetime, IDisposable
     {
         var token = Token(StrangerEmail);
         var letThrough = new List<string>();
-        foreach (var (method, path) in Requests(app).Except(KnownGaps))
+        foreach (var (method, path) in Requests(app))
         {
             using var response = await SendAsync(method, path, token);
             var body = await response.Content.ReadAsStringAsync();
