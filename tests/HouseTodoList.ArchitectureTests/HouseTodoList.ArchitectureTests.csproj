@@ -19,6 +19,7 @@
     <ProjectReference Include="..\..\src\HouseTodoList.Core\HouseTodoList.Core.csproj" />
     <ProjectReference Include="..\..\src\HouseTodoList.Adapters\HouseTodoList.Adapters.csproj" />
     <ProjectReference Include="..\..\src\HouseTodoList.Web\HouseTodoList.Web.csproj" />
+    <ProjectReference Include="..\HouseTodoList.TestIssuer\HouseTodoList.TestIssuer.csproj" />
   </ItemGroup>
 
 </Project>

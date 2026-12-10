@@ -17,9 +17,9 @@ One ASP.NET Core app (Razor Pages, rendered on the server) stores the house's jo
 | `HouseTodoList.Core` | Domain (`House`, `Member`, `Job`), use cases, and the ports they need (repositories) | nothing in the solution; no EF Core, SQLite, ASP.NET Core, token libraries or `HttpClient` |
 | `HouseTodoList.Adapters` | EF Core `DbContext`, repositories, migrations, and the extension methods that register and migrate storage | Core; no ASP.NET Core |
 | `HouseTodoList.Web` | Razor Pages, Access token validation, and the composition root `HouseTodoList.Web.Program` | Core; Adapters only from `Program`; never EF Core or SQLite |
-| `HouseTodoList.UnitTests` | Sociable tests of Core and Web, with the repositories and clock faked | Core, Web |
+| `HouseTodoList.UnitTests` | Sociable tests of Core and Web, with the repositories and clock faked | Core, Web, `HouseTodoList.TestIssuer` |
 | `HouseTodoList.IntegrationTests` | Adapters against a real SQLite file in a temporary folder | Adapters, Core |
-| `HouseTodoList.ArchitectureTests` | The rules in this table | all product projects |
+| `HouseTodoList.ArchitectureTests` | The rules in this table, and the owner's walk of every endpoint as a signed-in non-member (`MembershipGateRules`) | all product projects, `HouseTodoList.TestIssuer` |
 
 The architecture tests in `HouseTodoList.ArchitectureTests` enforce these rules.
 
