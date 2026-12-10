@@ -14,6 +14,9 @@ internal static class Program
     /// <summary>The configuration section listing the house's members, each with an Email and a Role.</summary>
     internal const string MembersKey = "Members";
 
+    /// <summary>The framework's key for the app's endpoint route builder, which UseRouting reads from the builder's properties.</summary>
+    private const string GlobalEndpointRouteBuilderKey = "__GlobalEndpointRouteBuilder";
+
     public static Task Main(string[] args) => BuildApp(args).RunAsync();
 
     /// <summary>
@@ -38,21 +41,26 @@ internal static class Program
         app.UseRouting();
         app.UseAuthentication();
         app.UseAuthorization();
-        app.UseMiddleware<MembershipGate>(HoldingPageBranch(app));
+        app.UseMiddleware<MembershipGate>(new Lazy<RequestDelegate>(() => HoldingPageBranch(app)));
         app.MapHealthChecks(HealthPath).AllowAnonymous();
         app.MapRazorPages();
         return app;
     }
 
     /// <summary>
-    /// A branch of its own for the gate's holding page, built as UseExceptionHandler builds its own: routing and the
-    /// page's endpoint. It starts after the gate, so the request it runs again never reaches the gate.
+    /// A branch of its own for the gate's holding page, built as UseExceptionHandler builds its own: routing and an
+    /// empty set of endpoints of its own. It is given the app's global endpoint route builder, so it matches the
+    /// endpoints the app maps (here the holding page) and maps none itself. It starts after the gate, so the
+    /// request it runs again never reaches the gate. The gate builds it on the first refusal, once every endpoint is
+    /// mapped, because routing takes the list of endpoint data sources when it is built.
     /// </summary>
     private static RequestDelegate HoldingPageBranch(WebApplication app)
     {
-        var branch = ((IApplicationBuilder)app).New();
+        var main = (IApplicationBuilder)app;
+        var branch = main.New();
+        branch.Properties[GlobalEndpointRouteBuilderKey] = main.Properties.TryGetValue(GlobalEndpointRouteBuilderKey, out var global) ? global : app;
         branch.UseRouting();
-        branch.UseEndpoints(endpoints => endpoints.MapRazorPages());
+        branch.UseEndpoints(_ => { });
         return branch.Build();
     }
 

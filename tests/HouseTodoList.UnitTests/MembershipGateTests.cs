@@ -151,6 +151,24 @@ public sealed class MembershipGateTests
         Assert.Null(response.Headers.Location);
     }
 
+    [Fact]
+    public async Task TheHoldingPageBranchAddsNoEndpointsOfItsOwn()
+    {
+        using var app = await AccessApp.StartAsync(web => web.MapGet("/probe", () => "ran"), HouseSettings);
+
+        using var response = await app.SendWithTokenAsync("/", app.Token(email: "stranger@example.com"));
+        var (served, registered) = app.EndpointRoutes();
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        foreach (var routes in new[] { served, registered })
+        {
+            Assert.Single(routes, route => route is { Length: 0 });
+            Assert.Single(routes, route => route == "not-invited");
+            Assert.Single(routes, route => route == "/probe");
+            Assert.Equal(routes.Count, routes.Distinct().Count());
+        }
+    }
+
     [Theory]
     [InlineData("/not-invited-x")]
     [InlineData("/not-invited/anything")]

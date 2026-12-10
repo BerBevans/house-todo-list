@@ -10,7 +10,7 @@ namespace HouseTodoList.Web;
 /// is the only thing between a stranger and the house's data. It sits after authorization and refuses a
 /// non-member before any endpoint runs, by showing the holding page with a 403.
 /// </summary>
-internal sealed class MembershipGate(RequestDelegate next, RequestDelegate holdingPage)
+internal sealed class MembershipGate(RequestDelegate next, Lazy<RequestDelegate> holdingPage)
 {
     /// <summary>The holding page's route, the one path a non-member may reach. Matched whole, never as a prefix.</summary>
     internal const string HoldingPagePath = "/not-invited";
@@ -49,7 +49,7 @@ internal sealed class MembershipGate(RequestDelegate next, RequestDelegate holdi
         context.Request.Method = HttpMethods.Get;
         try
         {
-            await holdingPage(context).ConfigureAwait(false);
+            await holdingPage.Value(context).ConfigureAwait(false);
         }
         finally
         {

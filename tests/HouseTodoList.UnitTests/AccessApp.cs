@@ -1,8 +1,11 @@
 using System.Net;
+using System.Reflection;
 using HouseTodoList.TestIssuer;
 using HouseTodoList.Web;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace HouseTodoList.UnitTests;
 
@@ -89,6 +92,19 @@ internal sealed class AccessApp : IDisposable
         }
 
         return await client.SendAsync(request).ConfigureAwait(false);
+    }
+
+    /// <summary>The routes of the endpoints in the app's <see cref="EndpointDataSource"/> and, separately, in the data sources in the route options.</summary>
+    internal (IReadOnlyList<string?> Served, IReadOnlyList<string?> Registered) EndpointRoutes()
+    {
+        var served = app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().Select(e => e.RoutePattern.RawText).ToList();
+        var options = app.Services.GetRequiredService<IOptions<RouteOptions>>().Value;
+        var sources = (IEnumerable<EndpointDataSource>)typeof(RouteOptions)
+            .GetProperty("EndpointDataSources", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!
+            .GetValue(options)!;
+        var registered = sources
+            .SelectMany(source => source.Endpoints).OfType<RouteEndpoint>().Select(e => e.RoutePattern.RawText).ToList();
+        return (served, registered);
     }
 
     internal Task<HttpResponseMessage> SendWithTokenAsync(string path, string token) =>
