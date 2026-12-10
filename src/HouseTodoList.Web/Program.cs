@@ -52,7 +52,7 @@ internal static class Program
     {
         var branch = ((IApplicationBuilder)app).New();
         branch.UseRouting();
-        branch.UseEndpoints(_ => { });
+        branch.UseEndpoints(endpoints => endpoints.MapRazorPages());
         return branch.Build();
     }
 
