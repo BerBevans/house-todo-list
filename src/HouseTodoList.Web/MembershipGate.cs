@@ -13,15 +13,14 @@ namespace HouseTodoList.Web;
 /// </summary>
 internal sealed class MembershipGate(RequestDelegate next, RequestDelegate holdingPage)
 {
-    /// <summary>The holding page's route, the one path a non-member may reach. Matched whole, never as a prefix.</summary>
+    /// <summary>The holding page's route, which the re-executed request of a refused non-member is given.</summary>
     internal const string HoldingPagePath = "/not-invited";
 
     public async Task InvokeAsync(HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        if (context.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() is not null
-            || context.Request.Path.Equals(HoldingPagePath, StringComparison.OrdinalIgnoreCase))
+        if (context.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() is not null)
         {
             await next(context).ConfigureAwait(false);
             return;

@@ -37,7 +37,6 @@ public sealed class MembershipGateTests
     [Theory]
     [InlineData("/")]
     [InlineData("/not-invited")]
-    [InlineData("/NOT-INVITED")]
     [InlineData("/nope")]
     public async Task ANonMemberGetsTheHoldingPageAndA403WithNothingAboutTheHouse(string path)
     {
@@ -72,6 +71,29 @@ public sealed class MembershipGateTests
         Assert.Null(post.Headers.Location);
         Assert.Contains(NotInvited, await post.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.Equal(0, runs);
+    }
+
+    [Theory]
+    [InlineData("POST")]
+    [InlineData("PUT")]
+    [InlineData("DELETE")]
+    [InlineData("PATCH")]
+    public async Task ANonMembersWriteToTheHoldingPageRouteIsRefusedByTheGate(string method)
+    {
+        using var app = await AccessApp.StartAsync(HouseSettings);
+
+        using var response = await app.SendAsync(
+            "/not-invited",
+            new HttpMethod(method),
+            (AccessAuthentication.TokenHeader, app.Token(email: "stranger@example.com")));
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Null(response.Headers.Location);
+        Assert.Contains("stranger@example.com", body, StringComparison.Ordinal);
+        Assert.Contains(NotInvited, body, StringComparison.Ordinal);
+        Assert.DoesNotContain("owner1@example.com", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("helper@example.com", body, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -172,7 +194,7 @@ public sealed class MembershipGateTests
     [Theory]
     [InlineData("/not-invited-x")]
     [InlineData("/not-invited/anything")]
-    public async Task TheHoldingPageExemptionIsExactNotAPrefix(string path)
+    public async Task PathsBesideTheHoldingPageRouteAreGatedLikeAnyOther(string path)
     {
         var runs = 0;
         using var app = await AccessApp.StartAsync(
