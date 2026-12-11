@@ -117,6 +117,19 @@ public sealed class LocalIssuerSignInTests
     }
 
     [Fact]
+    public async Task AJsonBodyLabelledMultipartWithNoBoundaryIsABadRequestWithNoCookie()
+    {
+        using var host = await LocalIssuerHost.StartAsync();
+        using var content = new StringContent("{\"email\":\"owner1@example.com\"}", Encoding.UTF8);
+        content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("multipart/form-data");
+
+        using var response = await host.PostAsync("/sign-in", content);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.False(response.Headers.Contains(SetCookieHeader));
+    }
+
+    [Fact]
     public async Task SwitchingReplacesTheChosenEmail()
     {
         using var host = await LocalIssuerHost.StartAsync();

@@ -26,7 +26,16 @@ internal static class SignInPages
             return Results.BadRequest();
         }
 
-        var form = await context.Request.ReadFormAsync(context.RequestAborted).ConfigureAwait(false);
+        IFormCollection form;
+        try
+        {
+            form = await context.Request.ReadFormAsync(context.RequestAborted).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException)
+        {
+            return Results.BadRequest();
+        }
+
         var email = form["email"].ToString().Trim();
         if (!EmailCookie.IsValid(email))
         {
