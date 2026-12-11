@@ -37,8 +37,8 @@ A developer can open the local stub issuer's page, type an email and sign in as 
 ### 6. A posted request that isn't a form is refused
 
 - **Given** the stub is running
-- **When** a client posts to `/sign-in` with a body that isn't form data (for example JSON)
-- **Then** the response is 400 and no cookie is set, not a 500.
+- **When** a client posts to `/sign-in` with a body that isn't form data (for example JSON), or with a JSON body labelled `Content-Type: multipart/form-data` and no boundary
+- **Then** each response is 400 and no cookie is set, not a 500.
 
 ### 7. `/switch` offers the form, signed in or not
 
@@ -96,6 +96,7 @@ A developer can open the local stub issuer's page, type an email and sign in as 
 6. Pages are built as HTML strings in the minimal-API style `LocalIssuerApp` already uses, with every inserted value HTML-encoded, not Razor, which keeps the stub small and adds no package. *(Confirmed by the owner.)*
 7. The cookie reader is an internal class `EmailCookie` in `HouseTodoList.LocalIssuer`, with the cookie name and the email check kept in it so the sign-in handler and #55's proxy share one rule. *(Confirmed by the owner.)*
 8. A successful sign-in redirects with 303 to `/`. *(Confirmed by the owner.)*
+9. One PR of up to 400 changed lines is allowed for this issue. *(Confirmed by the owner, who applied `size-approved`.)*
 
 ## Open questions
 
@@ -103,16 +104,16 @@ None.
 
 ## Size
 
-About 235 changed lines: production 105 (the cookie reader and email check, the pages and three endpoints, wiring), tests 110 (every scenario, with theory data for the invalid emails and cookie cases), test infrastructure 20 (a client in `LocalIssuerHost` that doesn't follow redirects or keep cookies itself, a POST-form helper and a way to send a cookie), configuration and docs 0.
+About 277 changed lines: production 115 (the cookie reader and email check, the pages and three endpoints, wiring, the 400 on a malformed form), tests 135 (every scenario, with theory data for the invalid emails and cookie cases, and the multipart case), test infrastructure 27 (a client in `LocalIssuerHost` that doesn't follow redirects or keep cookies itself, a POST-form helper and a way to send a cookie), configuration and docs 0. The split between the figures is approximate; the total follows the implementer's 267 plus the fix. This is over 250 but within the approved 400.
 
 ## Notes for the implementer
 
 - Build on #127's merged code: `tests/HouseTodoList.StubIssuer/LocalIssuerApp.cs` (`BuildApp` maps endpoints after `Build()`; add the new ones there or in a small extension it calls) and `TokenSigner.cs`, which these pages don't use. Keep `KeysPath` and the existing key-set route untouched.
-- `tests/HouseTodoList.UnitTests/LocalIssuerTests.cs` has `EveryOtherPathIsNotFoundAndGivesNoToken` with `/` and `/switch` in its `InlineData`; those two now answer 200, so remove them from that theory and add `/switch/extra`. Extend `LocalIssuerHost` rather than writing a second host; its current `HttpClient` follows redirects and handles cookies by default, so give the new requests a client that does neither.
+- `tests/HouseTodoList.UnitTests/LocalIssuerTests.cs` has `EveryOtherPathIsNotFoundAndGivesNoToken` with `/` and `/switch` in its `InlineData`; those two now answer 200, so remove them from that theory and add `/switch/extra`. Extend `LocalIssuerHost` rather than writing a second host; give the new requests a client that neither follows redirects nor handles cookies.
 - The project is `Microsoft.NET.Sdk.Web`; use `Results.Content(html, "text/html")` and `Request.ReadFormAsync` guarded by `HasFormContentType`. ASP.NET Core URL-encodes the cookie value when appending and decodes it on read, so test against that. Set `HttpOnly = true`, `SameSite = Lax`, `Secure = false` and no `Expires` or `MaxAge`.
 - ADR 0007 and `ARCHITECTURE.md`'s Identity boundary: the stub is test code and no setting skips authentication. The email's case is kept because Core compares membership case-insensitively.
 - Follow `CLAUDE.md`: tests in `HouseTodoList.UnitTests`, named as PascalCase sentences, no arrange/act/assert comments, no assertion or mocking library.
 - Edit project files with the Edit or Write tool, not shell commands (see the note in `docs/specs/127-...`). No project file or package change is expected.
-- Sonar S2092 (cookie without the Secure flag): the owner is adding an `.editorconfig` section that turns it off for `tests/HouseTodoList.StubIssuer/EmailCookie.cs` only (#132). Keep `Secure = false` as criterion 2 says, write the cookie only in `EmailCookie.cs` so the exemption covers it, and add no suppression in code (no `#pragma`).
-- The committed work in progress on PR #131 (dca1504) still fails the build with ASP0016 in `SignInPages.cs` (line 19): a handler returning `Task<IResult>` is used as a `RequestDelegate`. Fix it, for example by giving the handler a typed signature such as `Func<HttpRequest, Task<IResult>>` when passing it to `MapPost`, and check the build is clean before committing.
-- Guardrails: apart from the #132 exemption the owner is adding, nothing here needs a change to a human-owned path.
+- Sonar S2092 (cookie without the Secure flag): the `.editorconfig` section from #132 turns it off for `tests/HouseTodoList.StubIssuer/EmailCookie.cs` only. Keep `Secure = false` as criterion 2 says, write the cookie only in `EmailCookie.cs` so the exemption covers it, and add no suppression in code (no `#pragma`).
+- Review finding on PR #131 (criterion 6): `HasFormContentType` is true for any `multipart/form-data` content type, so a POST with that type but no boundary, or with a body that isn't multipart (JSON, for example), reaches `ReadFormAsync`, which throws `InvalidDataException` or `IOException`, and the stub answers 500. Catch both around `ReadFormAsync` and return 400 with no cookie. Add a test case (to `APostThatIsNotAFormIsABadRequestWithNoCookie` or a sibling) that posts a JSON body labelled `multipart/form-data` without a boundary. Nothing else changes.
+- Guardrails: nothing here needs a change to a human-owned path.
