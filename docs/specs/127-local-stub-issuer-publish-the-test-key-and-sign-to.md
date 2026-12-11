@@ -77,6 +77,7 @@ A developer can start a local stub issuer, `tests/HouseTodoList.StubIssuer`, whi
 4. The signing service is registered as a singleton, along with the one `StubIssuer`, and falls back to `TimeProvider.System` when no `TimeProvider` is registered. *(Confirmed by the owner.)*
 5. The signed token's start (`nbf`) is the issue time, because Web's validator refuses a token with no start. *(Confirmed by the owner.)*
 6. The stub is test code, so it is listed under `/tests/` and not in the production image. *(Confirmed by the owner.)*
+7. The `ProjectReference` from `HouseTodoList.UnitTests` to `..\HouseTodoList.StubIssuer\HouseTodoList.StubIssuer.csproj` is permitted, and the owner won't add it by hand. *(Confirmed by the owner, in answer to the implementer's question on PR #129.)*
 
 ## Open questions
 
@@ -97,5 +98,6 @@ About 215 changed lines: production 75 (entry type and wiring, signing service, 
 - Take the time from the injected `TimeProvider`, and keep the 5-minute lifetime as a constant in the signing service.
 - Tests go in `HouseTodoList.UnitTests`, with a project reference to the stub, and follow `AccessApp.cs`: start in-process on `127.0.0.1:0`, with a fixed `TimeProvider`. Validate tokens with `JsonWebTokenHandler` against keys read from the served JWKS, not from the `StubIssuer` instance. Tests are named as PascalCase sentences, without comments marking arrange, act and assert.
 - Add `tests/HouseTodoList.StubIssuer/HouseTodoList.StubIssuer.csproj` to `HouseTodoList.slnx` under `/tests/`.
+- Edit project and solution files (`.csproj`, `.slnx`) with the Edit or Write tool, not with `sed`, `echo` or other shell commands. A guard reads the raw shell text and refuses a command that writes XML with escaped quotes (`Include=\"...\"`); it refused the implementer's first attempt for that reason, not because the reference is forbidden. The owner explicitly permits the `UnitTests` to `StubIssuer` `ProjectReference` and this method. If a guard refuses a command again, stop, and quote the exact command in the progress note and the comment.
 - Guardrails the owner handles: the `ARCHITECTURE.md` table row and an architecture-test rule that nothing under `src/` references the stub. List both in the PR description; they're outside the size estimate.
 - `MembershipGateRules` and `EndpointRules` build only the Web app and need no change.
