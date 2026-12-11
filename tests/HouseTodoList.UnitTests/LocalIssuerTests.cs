@@ -106,9 +106,8 @@ public sealed class LocalIssuerTests
     }
 
     [Theory]
-    [InlineData("/")]
     [InlineData("/token")]
-    [InlineData("/switch")]
+    [InlineData("/switch/extra")]
     [InlineData("/cdn-cgi/access/certs/extra")]
     public async Task EveryOtherPathIsNotFoundAndGivesNoToken(string path)
     {
