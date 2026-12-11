@@ -18,6 +18,14 @@
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
   </ItemGroup>
 
+  <!--
+    Local tooling under tests/ only, never referenced from src/. Yarp.ReverseProxy: the stub issuer's
+    proxy (#133), approved for the stub project only in #38's and #55's spec rounds.
+  -->
+  <ItemGroup>
+    <PackageVersion Include="Yarp.ReverseProxy" Version="2.3.0" />
+  </ItemGroup>
+
   <!-- Product: storage, identity. Approved in the architecture sessions (ADRs 0002, 0007). -->
   <ItemGroup>
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
