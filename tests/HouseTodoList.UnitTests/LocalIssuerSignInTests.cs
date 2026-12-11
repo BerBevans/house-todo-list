@@ -200,9 +200,9 @@ public sealed class LocalIssuerSignInTests
     {
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
-        var html = await response.Content.ReadAsStringAsync();
+        var html = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
         AssertHasForm(html);
-        Assert.Contains("isn't valid", html, StringComparison.Ordinal);
+        Assert.Contains("is not valid", html, StringComparison.Ordinal);
         Assert.False(response.Headers.Contains(SetCookieHeader));
     }
 }

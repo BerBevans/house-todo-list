@@ -16,7 +16,7 @@ internal static class SignInPages
                 ? Page($"<p>Signed in as {WebUtility.HtmlEncode(email)}</p><p><a href=\"{SwitchPath}\">Switch</a></p>")
                 : Page(Form(null)));
         app.MapGet(SwitchPath, () => Page(Form(null)));
-        app.MapPost(SignInPath, (HttpContext context) => SignInAsync(context));
+        app.MapPost(SignInPath, (Delegate)SignInAsync);
     }
 
     private static async Task<IResult> SignInAsync(HttpContext context)
@@ -31,7 +31,7 @@ internal static class SignInPages
         if (!EmailCookie.IsValid(email))
         {
             context.Response.StatusCode = StatusCodes.Status400BadRequest;
-            return Page(Form("That email isn't valid."));
+            return Page(Form("That email is not valid."));
         }
 
         EmailCookie.Write(context.Response, email);
