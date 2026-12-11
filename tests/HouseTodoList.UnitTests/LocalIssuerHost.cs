@@ -13,11 +13,15 @@ internal sealed class LocalIssuerHost : IDisposable
 
     private readonly WebApplication app;
     private readonly HttpClient client;
+    private readonly HttpClientHandler plainHandler;
+    private readonly HttpClient plainClient;
 
     private LocalIssuerHost(WebApplication app)
     {
         this.app = app;
         client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+        plainHandler = new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false, CheckCertificateRevocationList = true };
+        plainClient = new HttpClient(plainHandler, disposeHandler: false) { BaseAddress = client.BaseAddress };
     }
 
     internal string Address => app.Urls.Single();
@@ -32,6 +36,30 @@ internal sealed class LocalIssuerHost : IDisposable
     }
 
     internal Task<HttpResponseMessage> GetAsync(string path) => client.GetAsync(new Uri(path, UriKind.Relative));
+
+    /// <summary>Sends a GET that carries the given raw <c>Cookie</c> header, without following redirects or keeping cookies.</summary>
+    internal async Task<HttpResponseMessage> GetAsync(string path, string cookie)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(path, UriKind.Relative));
+        request.Headers.Add("Cookie", cookie);
+        return await plainClient.SendAsync(request).ConfigureAwait(false);
+    }
+
+    /// <summary>Posts the content as is, without following redirects or keeping cookies; <paramref name="cookie"/> is a raw <c>Cookie</c> header.</summary>
+    internal async Task<HttpResponseMessage> PostAsync(string path, HttpContent content, string? cookie = null)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(path, UriKind.Relative)) { Content = content };
+        if (cookie is not null)
+        {
+            request.Headers.Add("Cookie", cookie);
+        }
+
+        return await plainClient.SendAsync(request).ConfigureAwait(false);
+    }
+
+    /// <summary>Posts a form holding the raw, already encoded <c>email</c> field.</summary>
+    internal Task<HttpResponseMessage> PostEmailAsync(string encodedEmail, string? cookie = null) =>
+        PostAsync("/sign-in", new StringContent($"email={encodedEmail}", System.Text.Encoding.UTF8, "application/x-www-form-urlencoded"), cookie);
 
     /// <summary>The signing keys as read from the served key set.</summary>
     internal async Task<IReadOnlyList<SecurityKey>> PublishedKeysAsync()
@@ -53,6 +81,8 @@ internal sealed class LocalIssuerHost : IDisposable
     public void Dispose()
     {
         client.Dispose();
+        plainClient.Dispose();
+        plainHandler.Dispose();
         ((IDisposable)app).Dispose();
     }
 

@@ -2,7 +2,7 @@ using HouseTodoList.TestIssuer;
 
 namespace HouseTodoList.LocalIssuer;
 
-/// <summary>The local stub issuer: it publishes the test key set and holds the signing service, and has no page.</summary>
+/// <summary>The local stub issuer: it publishes the test key set and holds the signing service, and has a page to choose the signed-in email.</summary>
 internal static class LocalIssuerApp
 {
     internal const string KeysPath = "/cdn-cgi/access/certs";
@@ -31,6 +31,7 @@ internal static class LocalIssuerApp
 
         var app = builder.Build();
         app.MapGet(KeysPath, (StubIssuer issuer) => Results.Content(issuer.KeySetJson, "application/json"));
+        SignInPages.Map(app);
         return app;
     }
 }
