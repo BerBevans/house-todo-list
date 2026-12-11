@@ -17,9 +17,11 @@ One ASP.NET Core app (Razor Pages, rendered on the server) stores the house's jo
 | `HouseTodoList.Core` | Domain (`House`, `Member`, `Job`), use cases, and the ports they need (repositories) | nothing in the solution; no EF Core, SQLite, ASP.NET Core, token libraries or `HttpClient` |
 | `HouseTodoList.Adapters` | EF Core `DbContext`, repositories, migrations, and the extension methods that register and migrate storage | Core; no ASP.NET Core |
 | `HouseTodoList.Web` | Razor Pages, Access token validation, and the composition root `HouseTodoList.Web.Program` | Core; Adapters only from `Program`; never EF Core or SQLite |
-| `HouseTodoList.UnitTests` | Sociable tests of Core and Web, with the repositories and clock faked | Core, Web, `HouseTodoList.TestIssuer` |
+| `HouseTodoList.UnitTests` | Sociable tests of Core and Web, with the repositories and clock faked | Core, Web, `HouseTodoList.TestIssuer`, `HouseTodoList.StubIssuer` |
 | `HouseTodoList.IntegrationTests` | Adapters against a real SQLite file in a temporary folder | Adapters, Core |
 | `HouseTodoList.ArchitectureTests` | The rules in this table, and the owner's walk of every endpoint as a signed-in non-member (`MembershipGateRules`) | all product projects, `HouseTodoList.TestIssuer` |
+| `HouseTodoList.TestIssuer` | Test code: the test key, its published key set, and token signing (the `StubIssuer` class) | nothing in the solution. Only UnitTests, ArchitectureTests and `HouseTodoList.StubIssuer` may reference it |
+| `HouseTodoList.StubIssuer` | Test code: the local stub issuer host (root namespace `HouseTodoList.LocalIssuer`), which publishes the test key and signs tokens for local sign-in | `HouseTodoList.TestIssuer`. Only UnitTests may reference it; never a product project |
 
 The architecture tests in `HouseTodoList.ArchitectureTests` enforce these rules.
 
