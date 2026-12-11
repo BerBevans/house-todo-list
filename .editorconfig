@@ -35,3 +35,8 @@ generated_code = false
 
 [**/Migrations/{*.Designer.cs,*ModelSnapshot.cs}]
 generated_code = true
+
+# The local stub issuer serves plain HTTP on loopback, so its cookie can't carry the Secure flag
+# (#128). It is test code; the Dockerfile copies only src/, so it never reaches the image.
+[tests/HouseTodoList.StubIssuer/EmailCookie.cs]
+dotnet_diagnostic.S2092.severity = none
