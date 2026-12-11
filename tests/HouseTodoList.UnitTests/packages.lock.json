@@ -566,6 +566,12 @@
       "housetodolist.core": {
         "type": "Project"
       },
+      "housetodolist.stubissuer": {
+        "type": "Project",
+        "dependencies": {
+          "HouseTodoList.TestIssuer": "[1.0.0, )"
+        }
+      },
       "housetodolist.testissuer": {
         "type": "Project",
         "dependencies": {
