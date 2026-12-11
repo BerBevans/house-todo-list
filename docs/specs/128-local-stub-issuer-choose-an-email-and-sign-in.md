@@ -113,4 +113,6 @@ About 235 changed lines: production 105 (the cookie reader and email check, the 
 - ADR 0007 and `ARCHITECTURE.md`'s Identity boundary: the stub is test code and no setting skips authentication. The email's case is kept because Core compares membership case-insensitively.
 - Follow `CLAUDE.md`: tests in `HouseTodoList.UnitTests`, named as PascalCase sentences, no arrange/act/assert comments, no assertion or mocking library.
 - Edit project files with the Edit or Write tool, not shell commands (see the note in `docs/specs/127-...`). No project file or package change is expected.
-- Guardrails: nothing here needs a change to a human-owned path.
+- Sonar S2092 (cookie without the Secure flag): the owner is adding an `.editorconfig` section that turns it off for `tests/HouseTodoList.StubIssuer/EmailCookie.cs` only (#132). Keep `Secure = false` as criterion 2 says, write the cookie only in `EmailCookie.cs` so the exemption covers it, and add no suppression in code (no `#pragma`).
+- The committed work in progress on PR #131 (dca1504) still fails the build with ASP0016 in `SignInPages.cs` (line 19): a handler returning `Task<IResult>` is used as a `RequestDelegate`. Fix it, for example by giving the handler a typed signature such as `Func<HttpRequest, Task<IResult>>` when passing it to `MapPost`, and check the build is clean before committing.
+- Guardrails: apart from the #132 exemption the owner is adding, nothing here needs a change to a human-owned path.
