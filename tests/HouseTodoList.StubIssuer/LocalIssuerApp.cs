@@ -1,4 +1,5 @@
 using HouseTodoList.TestIssuer;
+using Yarp.ReverseProxy.Forwarder;
 
 namespace HouseTodoList.LocalIssuer;
 
@@ -10,6 +11,8 @@ internal static class LocalIssuerApp
     internal const string AudienceKey = "Authentication:Audience";
     internal const string DefaultIssuer = "https://stub-issuer.localhost";
     internal const string DefaultAudience = "house-todo-list-local";
+    internal const string AppUrlKey = "AppUrl";
+    internal const string DefaultAppUrl = "http://127.0.0.1:5200";
     private const string LoopbackAddress = "127.0.0.1";
     private const string DefaultPort = "5100";
     internal const string DefaultUrl = $"http://{LoopbackAddress}:{DefaultPort}";
@@ -27,11 +30,25 @@ internal static class LocalIssuerApp
             builder.Configuration[IssuerKey] ?? DefaultIssuer,
             builder.Configuration[AudienceKey] ?? DefaultAudience,
             services.GetService<TimeProvider>() ?? TimeProvider.System));
+        builder.Services.AddHttpForwarder();
+        builder.Services.AddSingleton(services => new AppForwarder(
+            services.GetRequiredService<IHttpForwarder>(),
+            services.GetRequiredService<TokenSigner>(),
+            builder.Configuration[AppUrlKey] ?? DefaultAppUrl));
         configureServices?.Invoke(builder.Services);
 
         var app = builder.Build();
         app.MapGet(KeysPath, (StubIssuer issuer) => Results.Content(issuer.KeySetJson, "application/json"));
         SignInPages.Map(app);
+        app.Map("/{**path}", async (HttpContext context, AppForwarder forwarder) =>
+        {
+            if (EmailCookie.Read(context.Request) is { } email)
+            {
+                return await forwarder.ForwardAsync(context, email).ConfigureAwait(false);
+            }
+
+            return context.Request.Path == "/" ? Results.StatusCode(StatusCodes.Status405MethodNotAllowed) : Results.NotFound();
+        });
         return app;
     }
 }

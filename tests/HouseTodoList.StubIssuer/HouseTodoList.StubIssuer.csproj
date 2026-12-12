@@ -11,6 +11,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Yarp.ReverseProxy" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\HouseTodoList.TestIssuer\HouseTodoList.TestIssuer.csproj" />
   </ItemGroup>
 

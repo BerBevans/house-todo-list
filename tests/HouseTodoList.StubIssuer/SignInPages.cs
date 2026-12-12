@@ -11,9 +11,9 @@ internal static class SignInPages
     internal static void Map(WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
-        app.MapGet("/", (HttpRequest request) =>
-            EmailCookie.Read(request) is { } email
-                ? Page($"<p>Signed in as {WebUtility.HtmlEncode(email)}</p><p><a href=\"{SwitchPath}\">Switch</a></p>")
+        app.MapGet("/", async (HttpContext context, AppForwarder forwarder) =>
+            EmailCookie.Read(context.Request) is { } email
+                ? await forwarder.ForwardAsync(context, email).ConfigureAwait(false)
                 : Page(Form(null)));
         app.MapGet(SwitchPath, () => Page(Form(null)));
         app.MapPost(SignInPath, (Delegate)SignInAsync);
