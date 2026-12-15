@@ -109,7 +109,7 @@ public sealed class LocalIssuerTests
     [InlineData("/token")]
     [InlineData("/switch/extra")]
     [InlineData("/cdn-cgi/access/certs/extra")]
-    public async Task EveryOtherPathIsNotFoundAndGivesNoToken(string path)
+    public async Task EveryOtherPathIsNotFoundAndGivesNoTokenWhenNobodyIsSignedIn(string path)
     {
         using var host = await LocalIssuerHost.StartAsync();
 

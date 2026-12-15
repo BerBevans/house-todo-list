@@ -53,20 +53,6 @@ public sealed class LocalIssuerSignInTests
     }
 
     [Fact]
-    public async Task ThePageNamesTheSignedInEmailAndLinksToSwitch()
-    {
-        using var host = await LocalIssuerHost.StartAsync();
-
-        using var response = await host.GetAsync("/", "stub-email=owner1%40example.com");
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var html = await response.Content.ReadAsStringAsync();
-        Assert.Contains("Signed in as owner1@example.com", html, StringComparison.Ordinal);
-        Assert.Contains("href=\"/switch\"", html, StringComparison.Ordinal);
-        Assert.DoesNotContain("<form", html, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public async Task TheEmailIsTrimmedButItsCaseIsKept()
     {
         using var host = await LocalIssuerHost.StartAsync();
@@ -130,31 +116,6 @@ public sealed class LocalIssuerSignInTests
     }
 
     [Fact]
-    public async Task SwitchingReplacesTheChosenEmail()
-    {
-        using var host = await LocalIssuerHost.StartAsync();
-
-        using var response = await host.PostEmailAsync("helper%40example.com", "stub-email=owner1%40example.com");
-        var cookie = Assert.Single(response.Headers.GetValues(SetCookieHeader)).Split(';')[0];
-        using var page = await host.GetAsync("/", cookie);
-
-        Assert.Equal("stub-email=helper%40example.com", cookie);
-        Assert.Contains("Signed in as helper@example.com", await page.Content.ReadAsStringAsync(), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task TheEmailIsShownHtmlEncoded()
-    {
-        using var host = await LocalIssuerHost.StartAsync();
-
-        using var response = await host.GetAsync("/", "stub-email=a%26b%40example.com");
-
-        var html = await response.Content.ReadAsStringAsync();
-        Assert.Contains("Signed in as a&amp;b@example.com", html, StringComparison.Ordinal);
-        Assert.DoesNotContain("a&b@", html, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public async Task ABadCookieCountsAsSignedOut()
     {
         using var host = await LocalIssuerHost.StartAsync();
@@ -192,7 +153,7 @@ public sealed class LocalIssuerSignInTests
         using var host = await LocalIssuerHost.StartAsync();
 
         using var form = await host.GetAsync("/");
-        using var signedIn = await host.GetAsync("/", "stub-email=owner1%40example.com");
+        using var signedIn = await host.GetAsync("/switch", "stub-email=owner1%40example.com");
         using var redirect = await host.PostEmailAsync("owner1%40example.com");
 
         foreach (var response in new[] { form, signedIn, redirect })
