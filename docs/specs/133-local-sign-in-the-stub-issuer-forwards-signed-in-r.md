@@ -74,13 +74,13 @@ A developer signed in at the local stub issuer has every request that isn't one 
 
 - **Given** the stub is signed in as `owner1@example.com` and a fake app at `AppUrl` records what it receives
 - **When** the developer posts `helper@example.com` to `/sign-in`, then requests `GET /lists` carrying the `stub-email` cookie that the sign-in response set
-- **Then** the sign-in answers `303` to `/` with `stub-email=helper%40example.com`, and the app receives a token whose `email` claim is `helper@example.com`, validated against the stub's key set. Checking the `Set-Cookie` value alone isn't enough
+- **Then** the sign-in answers `303` with `Location: /` and `stub-email=helper%40example.com`, and the app receives a token whose `email` claim is `helper@example.com`, validated against the stub's key set. One test proves all of this; checking the `Set-Cookie` value alone isn't enough
 
-### 13. Signed out, `/` answers other methods with 405
+### 13. Signed out, `/` answers other methods with 405 and other paths with 404
 
 - **Given** there is no `stub-email` cookie
-- **When** the developer sends `POST /` (and, say, `PUT /`)
-- **Then** the stub answers `405` as it does today, and the app receives nothing. Other paths signed out still answer `404` for every method
+- **When** the developer sends `POST /` (and, say, `PUT /`), or `POST /lists`
+- **Then** `POST /` and `PUT /` answer `405` as they do today, `POST /lists` answers `404`, and in every case the app receives nothing. Other paths signed out still answer `404` for every method
 
 ## Out of scope
 
@@ -106,7 +106,7 @@ None.
 
 ## Size
 
-About 345 changed lines: production 75 (logic and wiring, including the explicit `Host`, removing the signed-in page at `/` and the signed-out `405` on `/`), tests 190 (about 160 new, about 30 removed or rewritten from the #127 and #128 tests), test infrastructure 65 (the fake downstream host, the settable test clock replacing `FixedTimeProvider`, and `LocalIssuerHost` changes), configuration and docs 15. `packages.lock.json` is not counted.
+About 340 changed lines: production 75 (logic and wiring, including the explicit `Host`, removing the signed-in page at `/` and the signed-out `405` on `/`), tests 185 (about 155 new, about 30 removed or rewritten from the #127 and #128 tests; merging the two switch tests into one saves a little), test infrastructure 65 (the fake downstream host, the settable test clock replacing `FixedTimeProvider`, and `LocalIssuerHost` changes), configuration and docs 15. `packages.lock.json` is not counted.
 
 This is over 250 but under 400, and the owner has approved one PR of up to 400 lines for this issue. The first implementation came to 320 lines, so keep the added tests compact, with theories.
 
@@ -115,13 +115,14 @@ This is over 250 but under 400, and the owner has approved one PR of up to 400 l
 - Write and edit every file with the Edit or Write tool, never with Bash: no heredocs, `sed -i`, `tee` or `echo >` redirects. That covers source files, test files and project files alike, `LocalIssuerHost.cs` and `FakeApp.cs` included. The guardrail hook reads command words such as `env` inside heredoc bodies on purpose and stays as it is. If a run resumes from `.factory/progress.md`, carry on from there.
 - Order and dependencies: #136 and #134 depend on this issue. It depends on #127 and #128, both merged.
 - Source for names: `tests/HouseTodoList.StubIssuer` (`LocalIssuerApp.BuildApp`, `TokenSigner`, `EmailCookie`, `SignInPages`), and tests in `tests/HouseTodoList.UnitTests` (`LocalIssuerHost`, `LocalIssuerTests`, `LocalIssuerSignInTests`).
-- `SignInPages` maps `GET /` today, showing the "Signed in as" page or the form. Signed in, `/` must now be forwarded for every method; signed out, `GET /` must still show the picker and any other method on `/` must still answer `405` (criteria 11 and 13). A catch-all `{**path}` also matches `/` and every method, so make sure signed-out `POST /` reaches a `405` and not the catch-all's `404`.
+- `SignInPages` maps `GET /` today, showing the "Signed in as" page or the form. Signed in, `/` must now be forwarded for every method; signed out, `GET /` must still show the picker and any other method on `/` must still answer `405` (criteria 11 and 13). A catch-all `{**path}` also matches `/` and every method, so make sure signed-out `POST /` reaches a `405` and not the catch-all's `404`, while signed-out `POST /lists` still gets the `404`.
 - Route the forwarding with a catch-all `{**path}` behind the stub's own routes, not `MapFallback`, whose default `{*path:nonfile}` pattern would give paths with a file extension such as `/favicon.ico` the stub's 404. Signed out, the catch-all must still answer 404 (and `/` the picker).
 - Set the forwarded `Host` explicitly to the developer's, in the request transform: YARP's default is to suppress it and use the destination's host.
 - Criterion 3: replace `LocalIssuerHost`'s `FixedTimeProvider` with a small hand-written settable `TimeProvider` (no new package) that the test advances between requests. `StubIssuer.CreateToken` emits no `jti` and no `iat` and RS256 is deterministic, so with a fixed clock a token minted once and cached would pass; assert `nbf` and `exp` follow the clock at each request.
 - Tests to update or remove: `EveryOtherPathIsNotFoundAndGivesNoToken` (`/token` stays 404 signed out, so keep it as signed out and check `/switch/extra` and the key-set sub-path still give no token), `ThePageNamesTheSignedInEmailAndLinksToSwitch` and `TheEmailIsShownHtmlEncoded` (remove: the page is gone), `TheSignInPagesAndRedirectCarryNoToken` (drop the signed-in `/` response, or point it at a stub-owned page). Tests that pin signed-out results (`TheSignInFormShowsWhenNobodyIsSignedInAndOnSwitch`, `ABadCookieCountsAsSignedOut`) stay unchanged.
-- `SwitchingReplacesTheChosenEmail` (criterion 12) must keep proving the switch takes effect: after the switch, send a request with the returned cookie through to a `FakeApp` and check the forwarded token's `email` claim is `helper@example.com`, as well as the cookie value. Don't reduce it to the `Set-Cookie` check.
-- `tests/HouseTodoList.UnitTests/LocalIssuerHost.cs` has a double blank line after `GetAsync(string path)`; make it one.
+- Criterion 12 is one test. `SwitchingReplacesTheChosenEmail` is rewritten to post the switch, check the `303`, `Location: /` and `stub-email=helper%40example.com`, then send a request with the returned cookie through to a `FakeApp` and check the forwarded token's `email` claim is `helper@example.com`, validated with `LocalIssuerHost.ValidateAsync`. It replaces both `SwitchingReplacesTheChosenEmail` and `SwitchingTheEmailChangesTheTokenOfTheNextForwardedRequest`: delete the latter, and don't reduce the first to the `Set-Cookie` check.
+- Criterion 13 needs a test for each half: signed-out `POST /` and `PUT /` give `405`, and signed-out `POST /lists` gives `404`, with the `FakeApp` receiving nothing in each case.
+- `tests/HouseTodoList.UnitTests/LocalIssuerHost.cs` must have a single blank line after `GetAsync(string path)`, as on main. If your change leaves two, make it one.
 - `Yarp.ReverseProxy` 2.3.0 is approved for the stub project only and its `PackageVersion` is already in `Directory.Packages.props` (#135). Use `IHttpForwarder` with one request transform. Reference the package in `HouseTodoList.StubIssuer.csproj`. Expect both `packages.lock.json` files to change, the stub's and `HouseTodoList.UnitTests`' through its project reference, and commit both.
 - Mint one token per forwarded request through `TokenSigner`, and read the email through `EmailCookie.Read`. Take the clock from `TimeProvider`, as `BuildApp` already does. Don't follow redirects.
 - Tests use a fake downstream host that records what it receives. Check tokens against the stub's own key set with `LocalIssuerHost.ValidateAsync`. For the default address in criterion 10, assert the resolved setting or an internal constant, as `TheStubListensOnLoopbackPort5100ByDefault` does for the stub's own URL, rather than listening on port 5200. For the 502, point `AppUrl` at a port nothing listens on. Use theories for criteria 4, 6, 7, 10 and 13.
