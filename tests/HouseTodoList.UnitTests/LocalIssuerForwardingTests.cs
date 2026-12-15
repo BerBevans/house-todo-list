@@ -166,16 +166,17 @@ public sealed class LocalIssuerForwardingTests
     }
 
     [Theory]
-    [InlineData("POST")]
-    [InlineData("PUT")]
-    public async Task SignedOutTheRootAnswersOtherMethodsWithMethodNotAllowed(string method)
+    [InlineData("POST", "/", HttpStatusCode.MethodNotAllowed)]
+    [InlineData("PUT", "/", HttpStatusCode.MethodNotAllowed)]
+    [InlineData("POST", "/lists", HttpStatusCode.NotFound)]
+    public async Task SignedOutTheRootAnswersOtherMethodsWithMethodNotAllowedAndOtherPathsWithNotFound(string method, string path, HttpStatusCode expected)
     {
         using var app = await FakeApp.StartAsync();
         using var host = await StartAsync(app);
 
-        using var response = await SendAsync(host, new HttpMethod(method), "/", null);
+        using var response = await SendAsync(host, new HttpMethod(method), path, null);
 
-        Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
+        Assert.Equal(expected, response.StatusCode);
         Assert.Empty(app.Received);
     }
 
