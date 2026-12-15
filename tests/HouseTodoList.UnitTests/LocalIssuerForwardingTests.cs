@@ -150,6 +150,34 @@ public sealed class LocalIssuerForwardingTests
     }
 
     [Fact]
+    public async Task SwitchingTheEmailChangesTheTokenOfTheNextForwardedRequest()
+    {
+        using var app = await FakeApp.StartAsync();
+        using var host = await StartAsync(app);
+
+        using var signIn = await host.PostEmailAsync("helper%40example.com", SignedIn);
+        var cookie = Assert.Single(signIn.Headers.GetValues("Set-Cookie")).Split(';')[0];
+        using var response = await SendAsync(host, HttpMethod.Get, "/lists", cookie);
+
+        Assert.Equal(HttpStatusCode.SeeOther, signIn.StatusCode);
+        Assert.Equal("helper@example.com", await ValidEmailAsync(host, Assert.Single(Assert.Single(app.Received).Header(TokenHeader))!, LocalIssuerHost.Now));
+    }
+
+    [Theory]
+    [InlineData("POST")]
+    [InlineData("PUT")]
+    public async Task SignedOutTheRootAnswersOtherMethodsWithMethodNotAllowed(string method)
+    {
+        using var app = await FakeApp.StartAsync();
+        using var host = await StartAsync(app);
+
+        using var response = await SendAsync(host, new HttpMethod(method), "/", null);
+
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
+        Assert.Empty(app.Received);
+    }
+
+    [Fact]
     public void TheAppIsExpectedOnLoopbackPort5200ByDefault()
     {
         Assert.Equal("http://127.0.0.1:5200", LocalIssuerApp.DefaultAppUrl);
