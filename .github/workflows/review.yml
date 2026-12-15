@@ -29,3 +29,7 @@ jobs:
           claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           otel-endpoint: ${{ vars.GRAFANA_OTLP_ENDPOINT }}
           otel-headers: ${{ secrets.GRAFANA_OTLP_HEADERS }}
+          r2-endpoint: ${{ secrets.R2_ENDPOINT }}
+          r2-bucket: ${{ secrets.R2_BUCKET_NAME }}
+          r2-access-key-id: ${{ secrets.R2_ACCESS_KEY_ID }}
+          r2-secret-access-key: ${{ secrets.R2_SECRET_ACCESS_KEY }}
