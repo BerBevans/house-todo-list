@@ -79,8 +79,8 @@ A developer signed in at the local stub issuer has every request that isn't one 
 ### 13. Signed out, `/` answers other methods with 405 and other paths with 404
 
 - **Given** there is no `stub-email` cookie
-- **When** the developer sends `POST /` (and, say, `PUT /`), or `POST /lists`
-- **Then** `POST /` and `PUT /` answer `405` as they do today, `POST /lists` answers `404`, and in every case the app receives nothing. Other paths signed out still answer `404` for every method
+- **When** the developer sends `POST /`, `PUT /` or `POST /lists`
+- **Then** `POST /` and `PUT /` answer `405` as they do today, `POST /lists` answers `404`, and in every case the app receives nothing. One theory takes the method, the path and the expected status, with exactly these three cases. The `GET` cases in `NothingIsForwardedWhenNobodyIsSignedIn` stay as they are
 
 ## Out of scope
 
@@ -106,7 +106,7 @@ None.
 
 ## Size
 
-About 340 changed lines: production 75 (logic and wiring, including the explicit `Host`, removing the signed-in page at `/` and the signed-out `405` on `/`), tests 185 (about 155 new, about 30 removed or rewritten from the #127 and #128 tests; merging the two switch tests into one saves a little), test infrastructure 65 (the fake downstream host, the settable test clock replacing `FixedTimeProvider`, and `LocalIssuerHost` changes), configuration and docs 15. `packages.lock.json` is not counted.
+About 345 changed lines: production 75 (logic and wiring, including the explicit `Host`, removing the signed-in page at `/` and the signed-out `405` on `/`), tests 190 (about 160 new, about 30 removed or rewritten from the #127 and #128 tests; merging the two switch tests into one saves a little), test infrastructure 65 (the fake downstream host, the settable test clock replacing `FixedTimeProvider`, and `LocalIssuerHost` changes), configuration and docs 15. `packages.lock.json` is not counted.
 
 This is over 250 but under 400, and the owner has approved one PR of up to 400 lines for this issue. The first implementation came to 320 lines, so keep the added tests compact, with theories.
 
@@ -121,7 +121,7 @@ This is over 250 but under 400, and the owner has approved one PR of up to 400 l
 - Criterion 3: replace `LocalIssuerHost`'s `FixedTimeProvider` with a small hand-written settable `TimeProvider` (no new package) that the test advances between requests. `StubIssuer.CreateToken` emits no `jti` and no `iat` and RS256 is deterministic, so with a fixed clock a token minted once and cached would pass; assert `nbf` and `exp` follow the clock at each request.
 - Tests to update or remove: `EveryOtherPathIsNotFoundAndGivesNoToken` (`/token` stays 404 signed out, so keep it as signed out and check `/switch/extra` and the key-set sub-path still give no token), `ThePageNamesTheSignedInEmailAndLinksToSwitch` and `TheEmailIsShownHtmlEncoded` (remove: the page is gone), `TheSignInPagesAndRedirectCarryNoToken` (drop the signed-in `/` response, or point it at a stub-owned page). Tests that pin signed-out results (`TheSignInFormShowsWhenNobodyIsSignedInAndOnSwitch`, `ABadCookieCountsAsSignedOut`) stay unchanged.
 - Criterion 12 is one test. `SwitchingReplacesTheChosenEmail` is rewritten to post the switch, check the `303`, `Location: /` and `stub-email=helper%40example.com`, then send a request with the returned cookie through to a `FakeApp` and check the forwarded token's `email` claim is `helper@example.com`, validated with `LocalIssuerHost.ValidateAsync`. It replaces both `SwitchingReplacesTheChosenEmail` and `SwitchingTheEmailChangesTheTokenOfTheNextForwardedRequest`: delete the latter, and don't reduce the first to the `Set-Cookie` check.
-- Criterion 13 needs a test for each half: signed-out `POST /` and `PUT /` give `405`, and signed-out `POST /lists` gives `404`, with the `FakeApp` receiving nothing in each case.
+- Criterion 13 is one theory taking the method, the path and the expected status, with the cases `POST /` (405), `PUT /` (405) and `POST /lists` (404), each asserting the `FakeApp` received nothing. The `/lists` case of `NothingIsForwardedWhenNobodyIsSignedIn` sends `GET`, so it doesn't count for the `POST /lists` case; leave those `GET` cases as they are.
 - `tests/HouseTodoList.UnitTests/LocalIssuerHost.cs` must have a single blank line after `GetAsync(string path)`, as on main. If your change leaves two, make it one.
 - `Yarp.ReverseProxy` 2.3.0 is approved for the stub project only and its `PackageVersion` is already in `Directory.Packages.props` (#135). Use `IHttpForwarder` with one request transform. Reference the package in `HouseTodoList.StubIssuer.csproj`. Expect both `packages.lock.json` files to change, the stub's and `HouseTodoList.UnitTests`' through its project reference, and commit both.
 - Mint one token per forwarded request through `TokenSigner`, and read the email through `EmailCookie.Read`. Take the clock from `TimeProvider`, as `BuildApp` already does. Don't follow redirects.
