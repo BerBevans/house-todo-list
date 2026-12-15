@@ -70,6 +70,18 @@ A developer signed in at the local stub issuer has every request that isn't one 
 - **When** the developer requests `GET /` or `GET /switch`, or any other path such as `GET /lists` or `GET /token`
 - **Then** `/` and `/switch` still answer `200` with the picker, every other path still answers `404`, and the app receives nothing; the existing tests that pin these signed-out results stay unchanged
 
+### 12. Switching the email takes effect on the next forwarded request
+
+- **Given** the stub is signed in as `owner1@example.com` and a fake app at `AppUrl` records what it receives
+- **When** the developer posts `helper@example.com` to `/sign-in`, then requests `GET /lists` carrying the `stub-email` cookie that the sign-in response set
+- **Then** the sign-in answers `303` to `/` with `stub-email=helper%40example.com`, and the app receives a token whose `email` claim is `helper@example.com`, validated against the stub's key set. Checking the `Set-Cookie` value alone isn't enough
+
+### 13. Signed out, `/` answers other methods with 405
+
+- **Given** there is no `stub-email` cookie
+- **When** the developer sends `POST /` (and, say, `PUT /`)
+- **Then** the stub answers `405` as it does today, and the app receives nothing. Other paths signed out still answer `404` for every method
+
 ## Out of scope
 
 - Signed out, the picker for every path whatever the method (#136 replaces today's signed-out 404s).
@@ -84,7 +96,7 @@ A developer signed in at the local stub issuer has every request that isn't one 
 2. Signed out, a request to any path other than the stub's own keeps today's result: `GET /` and `GET /switch` the picker, everything else 404. *(Confirmed by the owner.)*
 3. The 502 comes from the forwarder as it is; the stub adds no page of its own. *(Confirmed by the owner.)*
 4. The stub's own routes are matched by path and method as now (`GET /switch`, `GET` of the key set, `POST /sign-in`). Any other method on those paths, such as `POST /switch`, is forwarded when signed in. *(Confirmed by the owner.)*
-5. Signed in, every method on `/` is forwarded, not only `GET`. Signed out, `/` behaves as today. *(Confirmed by the owner.)*
+5. Signed in, every method on `/` is forwarded, not only `GET`. Signed out, `/` behaves as today: `GET` the picker, any other method `405`. *(Confirmed by the owner.)*
 6. The forwarded request keeps the developer's `Host` header, set explicitly, because YARP suppresses the incoming `Host` by default and would use the app's. This matches Cloudflare passing the visitor's host through, and means absolute URLs the app builds point back at the stub. *(Confirmed by the owner.)*
 7. With the "Signed in as" page gone, a signed-in developer reaches the picker at `/switch`, which still shows the form. *(Confirmed by the owner.)*
 
@@ -94,21 +106,23 @@ None.
 
 ## Size
 
-About 270 changed lines: production 70 (logic and wiring, including the explicit `Host` and removing the signed-in page at `/`), tests 135 (about 105 new, about 30 removed or rewritten from the #127 and #128 tests), test infrastructure 65 (the fake downstream host, the settable test clock replacing `FixedTimeProvider`, and `LocalIssuerHost` changes), configuration and docs 0. `packages.lock.json` is not counted.
+About 345 changed lines: production 75 (logic and wiring, including the explicit `Host`, removing the signed-in page at `/` and the signed-out `405` on `/`), tests 190 (about 160 new, about 30 removed or rewritten from the #127 and #128 tests), test infrastructure 65 (the fake downstream host, the settable test clock replacing `FixedTimeProvider`, and `LocalIssuerHost` changes), configuration and docs 15. `packages.lock.json` is not counted.
 
-This is over 250 but under 400, and the owner has approved one PR of up to 400 lines for this issue.
+This is over 250 but under 400, and the owner has approved one PR of up to 400 lines for this issue. The first implementation came to 320 lines, so keep the added tests compact, with theories.
 
 ## Notes for the implementer
 
 - Write and edit every file with the Edit or Write tool, never with Bash: no heredocs, `sed -i`, `tee` or `echo >` redirects. That covers source files, test files and project files alike, `LocalIssuerHost.cs` and `FakeApp.cs` included. The guardrail hook reads command words such as `env` inside heredoc bodies on purpose and stays as it is. If a run resumes from `.factory/progress.md`, carry on from there.
 - Order and dependencies: #136 and #134 depend on this issue. It depends on #127 and #128, both merged.
 - Source for names: `tests/HouseTodoList.StubIssuer` (`LocalIssuerApp.BuildApp`, `TokenSigner`, `EmailCookie`, `SignInPages`), and tests in `tests/HouseTodoList.UnitTests` (`LocalIssuerHost`, `LocalIssuerTests`, `LocalIssuerSignInTests`).
-- `SignInPages` maps `GET /` today, showing the "Signed in as" page or the form. Signed in, `/` must now be forwarded; signed out, it must still show the picker (criterion 11).
+- `SignInPages` maps `GET /` today, showing the "Signed in as" page or the form. Signed in, `/` must now be forwarded for every method; signed out, `GET /` must still show the picker and any other method on `/` must still answer `405` (criteria 11 and 13). A catch-all `{**path}` also matches `/` and every method, so make sure signed-out `POST /` reaches a `405` and not the catch-all's `404`.
 - Route the forwarding with a catch-all `{**path}` behind the stub's own routes, not `MapFallback`, whose default `{*path:nonfile}` pattern would give paths with a file extension such as `/favicon.ico` the stub's 404. Signed out, the catch-all must still answer 404 (and `/` the picker).
 - Set the forwarded `Host` explicitly to the developer's, in the request transform: YARP's default is to suppress it and use the destination's host.
 - Criterion 3: replace `LocalIssuerHost`'s `FixedTimeProvider` with a small hand-written settable `TimeProvider` (no new package) that the test advances between requests. `StubIssuer.CreateToken` emits no `jti` and no `iat` and RS256 is deterministic, so with a fixed clock a token minted once and cached would pass; assert `nbf` and `exp` follow the clock at each request.
-- Tests to update or remove: `EveryOtherPathIsNotFoundAndGivesNoToken` (`/token` stays 404 signed out, so keep it as signed out and check `/switch/extra` and the key-set sub-path still give no token), `ThePageNamesTheSignedInEmailAndLinksToSwitch` and `TheEmailIsShownHtmlEncoded` (remove: the page is gone), `SwitchingReplacesTheChosenEmail` (it reads `/` after the switch; read `/switch` or the forwarded token instead), `TheSignInPagesAndRedirectCarryNoToken` (drop the signed-in `/` response, or point it at a stub-owned page). Tests that pin signed-out results (`TheSignInFormShowsWhenNobodyIsSignedInAndOnSwitch`, `ABadCookieCountsAsSignedOut`) stay unchanged.
+- Tests to update or remove: `EveryOtherPathIsNotFoundAndGivesNoToken` (`/token` stays 404 signed out, so keep it as signed out and check `/switch/extra` and the key-set sub-path still give no token), `ThePageNamesTheSignedInEmailAndLinksToSwitch` and `TheEmailIsShownHtmlEncoded` (remove: the page is gone), `TheSignInPagesAndRedirectCarryNoToken` (drop the signed-in `/` response, or point it at a stub-owned page). Tests that pin signed-out results (`TheSignInFormShowsWhenNobodyIsSignedInAndOnSwitch`, `ABadCookieCountsAsSignedOut`) stay unchanged.
+- `SwitchingReplacesTheChosenEmail` (criterion 12) must keep proving the switch takes effect: after the switch, send a request with the returned cookie through to a `FakeApp` and check the forwarded token's `email` claim is `helper@example.com`, as well as the cookie value. Don't reduce it to the `Set-Cookie` check.
+- `tests/HouseTodoList.UnitTests/LocalIssuerHost.cs` has a double blank line after `GetAsync(string path)`; make it one.
 - `Yarp.ReverseProxy` 2.3.0 is approved for the stub project only and its `PackageVersion` is already in `Directory.Packages.props` (#135). Use `IHttpForwarder` with one request transform. Reference the package in `HouseTodoList.StubIssuer.csproj`. Expect both `packages.lock.json` files to change, the stub's and `HouseTodoList.UnitTests`' through its project reference, and commit both.
 - Mint one token per forwarded request through `TokenSigner`, and read the email through `EmailCookie.Read`. Take the clock from `TimeProvider`, as `BuildApp` already does. Don't follow redirects.
-- Tests use a fake downstream host that records what it receives. Check tokens against the stub's own key set with `LocalIssuerHost.ValidateAsync`. For the default address in criterion 10, assert the resolved setting or an internal constant, as `TheStubListensOnLoopbackPort5100ByDefault` does for the stub's own URL, rather than listening on port 5200. For the 502, point `AppUrl` at a port nothing listens on. Use theories for criteria 4, 6, 7 and 10.
+- Tests use a fake downstream host that records what it receives. Check tokens against the stub's own key set with `LocalIssuerHost.ValidateAsync`. For the default address in criterion 10, assert the resolved setting or an internal constant, as `TheStubListensOnLoopbackPort5100ByDefault` does for the stub's own URL, rather than listening on port 5200. For the 502, point `AppUrl` at a port nothing listens on. Use theories for criteria 4, 6, 7, 10 and 13.
 - ADR 0007 (no skip-authentication setting); `ARCHITECTURE.md` (the stub is test code, never in the production image).
