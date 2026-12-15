@@ -29,7 +29,7 @@ internal sealed class AppForwarder : IDisposable
     internal async Task<IResult> ForwardAsync(HttpContext context, string email)
     {
         ArgumentNullException.ThrowIfNull(context);
-        await forwarder.SendAsync(context, appUrl, client, new ForwarderRequestConfig(), new SignedInTransformer(signer.Sign(email))).ConfigureAwait(false);
+        await forwarder.SendAsync(context, appUrl, client, new ForwarderRequestConfig(), new SignedInTransformer(signer.Sign(email)), context.RequestAborted).ConfigureAwait(false);
         return Results.Empty;
     }
 

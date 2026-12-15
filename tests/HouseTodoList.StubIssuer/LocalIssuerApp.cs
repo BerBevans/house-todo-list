@@ -12,9 +12,9 @@ internal static class LocalIssuerApp
     internal const string DefaultIssuer = "https://stub-issuer.localhost";
     internal const string DefaultAudience = "house-todo-list-local";
     internal const string AppUrlKey = "AppUrl";
-    internal const string DefaultAppUrl = "http://127.0.0.1:5200";
     private const string LoopbackAddress = "127.0.0.1";
     private const string DefaultPort = "5100";
+    internal const string DefaultAppUrl = $"http://{LoopbackAddress}:5200";
     internal const string DefaultUrl = $"http://{LoopbackAddress}:{DefaultPort}";
 
     public static Task Main(string[] args) => BuildApp(args).RunAsync();

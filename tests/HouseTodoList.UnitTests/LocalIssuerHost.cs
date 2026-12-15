@@ -16,9 +16,10 @@ internal sealed class LocalIssuerHost : IDisposable
     private readonly HttpClientHandler plainHandler;
     private readonly HttpClient plainClient;
 
-    private LocalIssuerHost(WebApplication app)
+    private LocalIssuerHost(WebApplication app, TestClock clock)
     {
         this.app = app;
+        Clock = clock;
         client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
         plainHandler = new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false, CheckCertificateRevocationList = true };
         plainClient = new HttpClient(plainHandler, disposeHandler: false) { BaseAddress = client.BaseAddress };
@@ -26,16 +27,20 @@ internal sealed class LocalIssuerHost : IDisposable
 
     internal string Address => app.Urls.Single();
 
+    internal TestClock Clock { get; }
+
     internal TokenSigner Signer => app.Services.GetRequiredService<TokenSigner>();
 
     internal static async Task<LocalIssuerHost> StartAsync(params string[] settings)
     {
-        var app = LocalIssuerApp.BuildApp(["--urls", "http://127.0.0.1:0", .. settings], services => services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now)));
+        var clock = new TestClock(Now);
+        var app = LocalIssuerApp.BuildApp(["--urls", "http://127.0.0.1:0", .. settings], services => services.AddSingleton<TimeProvider>(clock));
         await app.StartAsync().ConfigureAwait(false);
-        return new LocalIssuerHost(app);
+        return new LocalIssuerHost(app, clock);
     }
 
     internal Task<HttpResponseMessage> GetAsync(string path) => client.GetAsync(new Uri(path, UriKind.Relative));
+
 
     /// <summary>Sends a GET that carries the given raw <c>Cookie</c> header, without following redirects or keeping cookies.</summary>
     internal async Task<HttpResponseMessage> GetAsync(string path, string cookie)
@@ -44,6 +49,9 @@ internal sealed class LocalIssuerHost : IDisposable
         request.Headers.Add("Cookie", cookie);
         return await plainClient.SendAsync(request).ConfigureAwait(false);
     }
+
+    /// <summary>Sends the request without following redirects or keeping cookies; its path is relative to the stub.</summary>
+    internal Task<HttpResponseMessage> SendAsync(HttpRequestMessage request) => plainClient.SendAsync(request);
 
     /// <summary>Posts the content as is, without following redirects or keeping cookies; <paramref name="cookie"/> is a raw <c>Cookie</c> header.</summary>
     internal async Task<HttpResponseMessage> PostAsync(string path, HttpContent content, string? cookie = null)
@@ -86,8 +94,14 @@ internal sealed class LocalIssuerHost : IDisposable
         ((IDisposable)app).Dispose();
     }
 
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+    internal sealed class TestClock : TimeProvider
     {
+        private DateTimeOffset now;
+
+        internal TestClock(DateTimeOffset now) => this.now = now;
+
         public override DateTimeOffset GetUtcNow() => now;
+
+        internal void Advance(TimeSpan by) => now += by;
     }
 }
