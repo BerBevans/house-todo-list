@@ -150,7 +150,7 @@ public sealed class LocalIssuerForwardingTests
     }
 
     [Fact]
-    public async Task SwitchingTheEmailChangesTheTokenOfTheNextForwardedRequest()
+    public async Task SwitchingReplacesTheChosenEmail()
     {
         using var app = await FakeApp.StartAsync();
         using var host = await StartAsync(app);
@@ -160,6 +160,8 @@ public sealed class LocalIssuerForwardingTests
         using var response = await SendAsync(host, HttpMethod.Get, "/lists", cookie);
 
         Assert.Equal(HttpStatusCode.SeeOther, signIn.StatusCode);
+        Assert.Equal("/", signIn.Headers.Location?.OriginalString);
+        Assert.Equal("stub-email=helper%40example.com", cookie);
         Assert.Equal("helper@example.com", await ValidEmailAsync(host, Assert.Single(Assert.Single(app.Received).Header(TokenHeader))!, LocalIssuerHost.Now));
     }
 

@@ -116,17 +116,6 @@ public sealed class LocalIssuerSignInTests
     }
 
     [Fact]
-    public async Task SwitchingReplacesTheChosenEmail()
-    {
-        using var host = await LocalIssuerHost.StartAsync();
-
-        using var response = await host.PostEmailAsync("helper%40example.com", "stub-email=owner1%40example.com");
-        var cookie = Assert.Single(response.Headers.GetValues(SetCookieHeader)).Split(';')[0];
-
-        Assert.Equal("stub-email=helper%40example.com", cookie);
-    }
-
-    [Fact]
     public async Task ABadCookieCountsAsSignedOut()
     {
         using var host = await LocalIssuerHost.StartAsync();
