@@ -41,7 +41,6 @@ internal sealed class LocalIssuerHost : IDisposable
 
     internal Task<HttpResponseMessage> GetAsync(string path) => client.GetAsync(new Uri(path, UriKind.Relative));
 
-
     /// <summary>Sends a GET that carries the given raw <c>Cookie</c> header, without following redirects or keeping cookies.</summary>
     internal async Task<HttpResponseMessage> GetAsync(string path, string cookie)
     {
