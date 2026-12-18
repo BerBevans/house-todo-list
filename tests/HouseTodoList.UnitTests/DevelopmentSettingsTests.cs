@@ -45,8 +45,10 @@ public sealed class DevelopmentSettingsTests : IDisposable
     }
 
     [Fact]
-    public async Task TheAppWithDevelopmentSettingsAnswersItsHealthCheckAndLeavesNoDatabaseInTheSourceTree()
+    public async Task TheAppWithDevelopmentSettingsAnswersItsHealthCheckAndCreatesItsDatabaseWhereItWasTold()
     {
+        var databasePath = Path.Combine(folder, "house-todo.db");
+        Assert.False(File.Exists(databasePath));
         await using var app = Program.BuildApp(DevelopmentArguments);
         await app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
@@ -54,6 +56,6 @@ public sealed class DevelopmentSettingsTests : IDisposable
         using var response = await client.GetAsync(new Uri(Program.HealthPath, UriKind.Relative));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Empty(Directory.GetFiles(SourceTree.WebProject, "*.db"));
+        Assert.True(File.Exists(databasePath));
     }
 }

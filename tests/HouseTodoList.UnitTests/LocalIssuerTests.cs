@@ -149,6 +149,29 @@ public sealed class LocalIssuerTests
     }
 
     [Fact]
+    public async Task TheDefaultClientOfTheHttpsHostTrustsTheTestCertificate()
+    {
+        using var certificate = TestCertificate.Create();
+        using var host = await LocalIssuerHost.StartHttpsAsync("https://127.0.0.1:0", certificate);
+
+        using var response = await host.GetAsync(LocalIssuerApp.KeysPath);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task TheClientsOfTheHttpsHostRefuseACertificateThatIsNotTheTestCertificate()
+    {
+        using var served = TestCertificate.Create();
+        using var trusted = TestCertificate.Create();
+        using var host = await LocalIssuerHost.StartHttpsAsync("https://127.0.0.1:0", served, trusted);
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(LocalIssuerApp.KeysPath, UriKind.Relative));
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => host.GetAsync(LocalIssuerApp.KeysPath));
+        await Assert.ThrowsAsync<HttpRequestException>(() => host.SendAsync(request));
+    }
+
+    [Fact]
     public async Task TheStubListensOnTheGivenHttpAddressAloneWithoutACertificate()
     {
         using var host = await LocalIssuerHost.StartAsync();
