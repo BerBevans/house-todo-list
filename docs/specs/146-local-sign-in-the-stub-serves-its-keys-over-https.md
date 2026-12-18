@@ -36,9 +36,21 @@ Once this ships, a developer can start the local stub issuer and then run `dotne
 
 ### 6. The app still starts and answers its health check
 
-- **Given** the app is built with the Development settings, `--contentRoot` at the Web project and `--Storage:DatabasePath` at a temporary file
+- **Given** the app is built with the Development settings, `--contentRoot` at the Web project and `--Storage:DatabasePath` at a file in a temporary folder that doesn't exist yet
 - **When** `GET /healthz` is requested
-- **Then** it answers `200`, and no database file is created in the source tree.
+- **Then** it answers `200`, and the database file now exists at exactly that temporary path (`File.Exists`). The test doesn't scan the source tree for database files, so it passes whether or not someone has run the app with `dotnet run` there.
+
+### 7. The stub's default client trusts the test certificate
+
+- **Given** the stub is started with an HTTPS address and a test certificate through the test host's HTTPS variant
+- **When** the test calls the host's `GetAsync` for the key-set path
+- **Then** it gets `200`, because the host's default client accepts a server certificate only when its thumbprint equals the test certificate's, as the plain client does.
+
+### 8. A certificate that isn't the test certificate is refused
+
+- **Given** a client built by the test host's HTTPS variant
+- **When** the server presents any certificate whose thumbprint differs from the test certificate's
+- **Then** the client refuses the connection. Certificates are compared by thumbprint, never with `Equals`, and the check never returns `true` unconditionally.
 
 ## Out of scope
 
@@ -52,10 +64,12 @@ Once this ships, a developer can start the local stub issuer and then run `dotne
 
 1. `Program.Main` still only calls `BuildApp(args).RunAsync()`. *(Confirmed by the owner.)*
 2. The Web project gets a `UserSecretsId` in `HouseTodoList.Web.csproj`, so a developer can keep a local member list outside the repo. Nothing reads or seeds it beyond the standard configuration. *(Confirmed by the owner, in the issue's scope.)*
-3. Kestrel picks up the ASP.NET Core development certificate for the stub's HTTPS address without extra code, so the stub needs no certificate setting. The implementer should check this holds in the stub's default environment, and if it doesn't, ask rather than add a new setting. *(Unconfirmed: the stub is not run in `Development` by default, and I couldn't run the stub to check.)*
+3. Kestrel picks up the ASP.NET Core development certificate for the stub's HTTPS address without extra code, so the stub needs no certificate setting. The implementer couldn't run the stub to check; if it doesn't hold, ask rather than add a new setting. *(Unconfirmed: the stub is not run in `Development` by default.)*
 4. The developer has run `dotnet dev-certs https --trust` once, so the app's key fetch trusts the certificate. Documenting it is #147's job. *(Unconfirmed: needed for the app to accept the certificate; nothing in this issue tests it.)*
 5. The stub's two default addresses are separate internal constants joined with `;` into the `urls` default, so criterion 4 asserts each one. *(Unconfirmed: the simplest way to make both asserted.)*
 6. The test certificate helper creates a self-signed certificate for `localhost` in memory at test time, so no key file is committed. *(Unconfirmed: avoids committing a private key.)*
+7. The `UserSecretsId` is `house-todo-list-web`. *(Unconfirmed: the implementer's choice in the first run; any stable unique value works.)*
+8. The HTTPS test may connect to `127.0.0.1` or `localhost`, and compares the HTTPS key set with the same stub instance's own key set, since each instance generates its own key. *(Unconfirmed: taken from the implementer's first run.)*
 
 ## Open questions
 
@@ -63,15 +77,18 @@ None.
 
 ## Size
 
-About 155 changed lines: production 30 (the stub's default addresses and constants about 12, `appsettings.Development.json` about 6, `launchSettings.json` about 11, `UserSecretsId` 1), tests 75, test infrastructure 45 (the certificate helper and HTTPS support in `LocalIssuerHost`), configuration and docs 5.
+About 175 changed lines: production 30 (the stub's default addresses and constants about 12, `appsettings.Development.json` about 6, `launchSettings.json` about 11, `UserSecretsId` 1), tests 85, test infrastructure 55 (the certificate helper and HTTPS support in `LocalIssuerHost`, now with the thumbprint check on both clients), configuration and docs 5.
 
 ## Notes for the implementer
 
+- This is a revision after the review of PR #150 at f03fbfd. Keep what is already built and change only what criteria 6 to 8 describe:
+  - `TheAppWithDevelopmentSettingsAnswersItsHealthCheckAndLeavesNoDatabaseInTheSourceTree` currently asserts `Assert.Empty(Directory.GetFiles(SourceTree.WebProject, "*.db"))`. That passes even without `--Storage:DatabasePath`, because SQLite resolves a relative path against the working directory, and it fails where someone has run the app in the Web project (a git-ignored `house-todo.dev.db`). Replace it with `File.Exists` on the temporary path passed, and rename the test to match, such as `TheAppWithDevelopmentSettingsAnswersItsHealthCheckAndCreatesItsDatabaseWhereItWasTold`. Make sure the file doesn't exist before the request, so the assertion proves the app created it.
+  - `LocalIssuerHost.StartHttpsAsync` leaves the default client (`client`) unable to trust the test certificate, so `GetAsync` fails against it. Build that client with the same certificate check as the plain client.
+  - Compare the presented certificate with the test certificate by thumbprint, not `Equals`, in every callback.
 - Source for names: `tests/HouseTodoList.StubIssuer/LocalIssuerApp.cs` (`DefaultUrl`, `DefaultAppUrl`, `KeysPath`, `DefaultIssuer`, `DefaultAudience`; `BuildApp` sets `urls` only when absent), `src/HouseTodoList.Web/AccessAuthentication.cs` (`IssuerKey`, `KeysUrlKey`, `AudienceKey`, `KeysHttpClientName`, and `RequireHttps = true`, which stays), `Program.BuildApp(args, configureServices)` in Web, and `tests/HouseTodoList.UnitTests/LocalIssuerHost.cs`. `DefaultUrl` is internal to the stub; UnitTests already has access to it and to the constants.
-- `appsettings.Development.json` today holds only `Storage:DatabasePath`; add the `Authentication` section beside it. There is no `appsettings.json`; don't add one.
-- Make the stub's default `urls` both addresses, and keep tests passing `--urls`. `LocalIssuerHost.StartAsync` already does. It will need a variant that takes an HTTPS address and a certificate for criterion 3.
+- `appsettings.Development.json` holds `Storage:DatabasePath` and the `Authentication` section. There is no `appsettings.json`; don't add one.
 - In a test the app's content root is not the Web project, so pass `--contentRoot` pointing at `src/HouseTodoList.Web` (found by walking up from `AppContext.BaseDirectory` to the solution file), and pass `--Storage:DatabasePath` for a temporary file.
-- Certificate callbacks may trip Sonar (S4830 and similar) in test code. Compare against the single test certificate rather than returning `true`. If an `.editorconfig` exemption is needed, ask the owner; `.editorconfig` is human-owned, so don't edit it.
+- Certificate callbacks may trip Sonar (S4830 and similar) in test code. Compare against the single test certificate's thumbprint rather than returning `true`. If an `.editorconfig` exemption is needed, ask the owner; `.editorconfig` is human-owned, so don't edit it.
 - Earlier specs to fit: `docs/specs/127`, `128` and `133`. See ADR 0007 and the Identity paragraph of `ARCHITECTURE.md`: the stub is test code, no setting skips authentication, and the authentication handler is never replaced.
 - Follow `CLAUDE.md`: PascalCase sentence test names, no arrange/act/assert comments, hand-written fakes.
 - Write and edit every file with the Edit or Write tool, never with Bash redirects or heredocs.
