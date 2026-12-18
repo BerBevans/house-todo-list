@@ -42,12 +42,9 @@ internal static class LocalIssuerApp
         SignInPages.Map(app);
         app.Map("/{**path}", async (HttpContext context, AppForwarder forwarder) =>
         {
-            if (EmailCookie.Read(context.Request) is { } email)
-            {
-                return await forwarder.ForwardAsync(context, email).ConfigureAwait(false);
-            }
-
-            return context.Request.Path == "/" ? Results.StatusCode(StatusCodes.Status405MethodNotAllowed) : Results.NotFound();
+            return EmailCookie.Read(context.Request) is { } email
+                ? await forwarder.ForwardAsync(context, email).ConfigureAwait(false)
+                : SignInPages.Picker();
         });
         return app;
     }

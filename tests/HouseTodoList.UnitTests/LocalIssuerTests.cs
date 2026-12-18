@@ -106,17 +106,22 @@ public sealed class LocalIssuerTests
     }
 
     [Theory]
+    [InlineData("/lists")]
     [InlineData("/token")]
+    [InlineData("/favicon.ico")]
     [InlineData("/switch/extra")]
     [InlineData("/cdn-cgi/access/certs/extra")]
-    public async Task EveryOtherPathIsNotFoundAndGivesNoTokenWhenNobodyIsSignedIn(string path)
+    public async Task EveryOtherPathAnswersThePickerAndGivesNoTokenWhenNobodyIsSignedIn(string path)
     {
         using var host = await LocalIssuerHost.StartAsync();
 
         using var response = await host.GetAsync(path);
+        var body = await response.Content.ReadAsStringAsync();
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.DoesNotContain("eyJ", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("<form", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("eyJ", body, StringComparison.Ordinal);
     }
 
     [Fact]

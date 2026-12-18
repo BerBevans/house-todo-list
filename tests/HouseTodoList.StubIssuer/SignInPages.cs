@@ -11,13 +11,12 @@ internal static class SignInPages
     internal static void Map(WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
-        app.MapGet("/", async (HttpContext context, AppForwarder forwarder) =>
-            EmailCookie.Read(context.Request) is { } email
-                ? await forwarder.ForwardAsync(context, email).ConfigureAwait(false)
-                : Page(Form(null)));
-        app.MapGet(SwitchPath, () => Page(Form(null)));
+        app.MapGet(SwitchPath, Picker);
         app.MapPost(SignInPath, (Delegate)SignInAsync);
     }
+
+    /// <summary>The page with the sign-in form and no error, which the catch-all answers to every request when nobody is signed in.</summary>
+    internal static IResult Picker() => Page(Form(null));
 
     private static async Task<IResult> SignInAsync(HttpContext context)
     {
