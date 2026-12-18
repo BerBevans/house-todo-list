@@ -1,5 +1,8 @@
+using System.Security.Cryptography.X509Certificates;
 using HouseTodoList.LocalIssuer;
+using HouseTodoList.TestIssuer;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -16,18 +19,25 @@ internal sealed class LocalIssuerHost : IDisposable
     private readonly HttpClientHandler plainHandler;
     private readonly HttpClient plainClient;
 
-    private LocalIssuerHost(WebApplication app, TestClock clock)
+    private LocalIssuerHost(WebApplication app, TestClock clock, X509Certificate2? trusted = null)
     {
         this.app = app;
         Clock = clock;
         client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
         plainHandler = new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false, CheckCertificateRevocationList = true };
+        if (trusted is not null)
+        {
+            plainHandler.ServerCertificateCustomValidationCallback = (_, certificate, _, _) => trusted.Equals(certificate);
+        }
+
         plainClient = new HttpClient(plainHandler, disposeHandler: false) { BaseAddress = client.BaseAddress };
     }
 
     internal string Address => app.Urls.Single();
 
     internal TestClock Clock { get; }
+
+    internal string KeySetJson => app.Services.GetRequiredService<StubIssuer>().KeySetJson;
 
     internal TokenSigner Signer => app.Services.GetRequiredService<TokenSigner>();
 
@@ -37,6 +47,22 @@ internal sealed class LocalIssuerHost : IDisposable
         var app = LocalIssuerApp.BuildApp(["--urls", "http://127.0.0.1:0", .. settings], services => services.AddSingleton<TimeProvider>(clock));
         await app.StartAsync().ConfigureAwait(false);
         return new LocalIssuerHost(app, clock);
+    }
+
+    /// <summary>
+    /// Starts the stub on the given HTTPS address, serving <paramref name="certificate"/>. Its plain client trusts that
+    /// certificate and no other; use <see cref="SendAsync"/> to reach it.
+    /// </summary>
+    internal static async Task<LocalIssuerHost> StartHttpsAsync(string url, X509Certificate2 certificate)
+    {
+        var clock = new TestClock(Now);
+        var app = LocalIssuerApp.BuildApp(["--urls", url], services =>
+        {
+            services.AddSingleton<TimeProvider>(clock);
+            services.Configure<KestrelServerOptions>(options => options.ConfigureHttpsDefaults(https => https.ServerCertificate = certificate));
+        });
+        await app.StartAsync().ConfigureAwait(false);
+        return new LocalIssuerHost(app, clock, certificate);
     }
 
     internal Task<HttpResponseMessage> GetAsync(string path) => client.GetAsync(new Uri(path, UriKind.Relative));

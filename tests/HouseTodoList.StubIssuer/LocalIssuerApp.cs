@@ -13,9 +13,14 @@ internal static class LocalIssuerApp
     internal const string DefaultAudience = "house-todo-list-local";
     internal const string AppUrlKey = "AppUrl";
     private const string LoopbackAddress = "127.0.0.1";
-    private const string DefaultPort = "5100";
+    private const string LocalhostName = "localhost";
     internal const string DefaultAppUrl = $"http://{LoopbackAddress}:5200";
-    internal const string DefaultUrl = $"http://{LoopbackAddress}:{DefaultPort}";
+
+    /// <summary>Where the browser reaches the stub, over plain HTTP.</summary>
+    internal const string DefaultHttpUrl = $"http://{LoopbackAddress}:5100";
+
+    /// <summary>Where the app fetches the keys: the app's key fetch requires HTTPS, so this uses the development certificate.</summary>
+    internal const string DefaultHttpsUrl = $"https://{LocalhostName}:5101";
 
     public static Task Main(string[] args) => BuildApp(args).RunAsync();
 
@@ -23,7 +28,7 @@ internal static class LocalIssuerApp
     internal static WebApplication BuildApp(string[] args, Action<IServiceCollection>? configureServices = null)
     {
         var builder = WebApplication.CreateBuilder(args);
-        builder.Configuration["urls"] ??= DefaultUrl;
+        builder.Configuration["urls"] ??= $"{DefaultHttpUrl};{DefaultHttpsUrl}";
         builder.Services.AddSingleton<StubIssuer>();
         builder.Services.AddSingleton(services => new TokenSigner(
             services.GetRequiredService<StubIssuer>(),
