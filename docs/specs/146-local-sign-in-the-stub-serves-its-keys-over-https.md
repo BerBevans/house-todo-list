@@ -26,7 +26,7 @@ Once this ships, a developer can start the local stub issuer and then run `dotne
 
 - **Given** the stub is started with no `urls` setting
 - **When** its resolved default addresses are read
-- **Then** they are `http://127.0.0.1:5100` for the browser and `https://localhost:5101` for the keys, as internal constants a test asserts, with no listening on those ports. The `TheStubListensOnLoopbackPort5100ByDefault` test is updated to match.
+- **Then** they are `http://127.0.0.1:5100` for the browser and `https://localhost:5101` for the keys, as internal constants a test asserts, with no listening on those ports. The test that asserts them is `TheStubListensOnLoopbackPort5100ForTheBrowserAndLocalhostPort5101ForTheKeysByDefault` in `LocalIssuerTests` (renamed from `TheStubListensOnLoopbackPort5100ByDefault` in PR #150).
 
 ### 5. Tests never need a certificate unless they ask for one
 
@@ -38,7 +38,7 @@ Once this ships, a developer can start the local stub issuer and then run `dotne
 
 - **Given** the app is built with the Development settings, `--contentRoot` at the Web project and `--Storage:DatabasePath` at a file in a temporary folder that doesn't exist yet
 - **When** `GET /healthz` is requested
-- **Then** it answers `200`, and the database file now exists at exactly that temporary path (`File.Exists`). The test doesn't scan the source tree for database files, so it passes whether or not someone has run the app with `dotnet run` there.
+- **Then** it answers `200`, and the database file now exists at exactly that temporary path (`File.Exists`). The test checks the very path that `DevelopmentArguments` passes, not a second path built separately, and doesn't scan the source tree for database files, so it passes whether or not someone has run the app with `dotnet run` there.
 
 ### 7. The stub's default client trusts the test certificate
 
@@ -50,7 +50,7 @@ Once this ships, a developer can start the local stub issuer and then run `dotne
 
 - **Given** a client built by the test host's HTTPS variant
 - **When** the server presents any certificate whose thumbprint differs from the test certificate's
-- **Then** the client refuses the connection. Certificates are compared by thumbprint, never with `Equals`, and the check never returns `true` unconditionally.
+- **Then** the client refuses the connection because of the certificate: the test asserts that the inner exception of the failure is an `AuthenticationException`, so it can't pass on some other connection failure. Certificates are compared by thumbprint, never with `Equals`, and the check never returns `true` unconditionally.
 
 ## Out of scope
 
@@ -77,14 +77,15 @@ None.
 
 ## Size
 
-About 175 changed lines: production 30 (the stub's default addresses and constants about 12, `appsettings.Development.json` about 6, `launchSettings.json` about 11, `UserSecretsId` 1), tests 85, test infrastructure 55 (the certificate helper and HTTPS support in `LocalIssuerHost`, now with the thumbprint check on both clients), configuration and docs 5.
+About 180 changed lines: production 30 (the stub's default addresses and constants about 12, `appsettings.Development.json` about 6, `launchSettings.json` about 11, `UserSecretsId` 1), tests 90, test infrastructure 55 (the certificate helper and HTTPS support in `LocalIssuerHost`, with the thumbprint check on both clients), configuration and docs 5.
 
 ## Notes for the implementer
 
-- This is a revision after the review of PR #150 at f03fbfd. Keep what is already built and change only what criteria 6 to 8 describe:
-  - `TheAppWithDevelopmentSettingsAnswersItsHealthCheckAndLeavesNoDatabaseInTheSourceTree` currently asserts `Assert.Empty(Directory.GetFiles(SourceTree.WebProject, "*.db"))`. That passes even without `--Storage:DatabasePath`, because SQLite resolves a relative path against the working directory, and it fails where someone has run the app in the Web project (a git-ignored `house-todo.dev.db`). Replace it with `File.Exists` on the temporary path passed, and rename the test to match, such as `TheAppWithDevelopmentSettingsAnswersItsHealthCheckAndCreatesItsDatabaseWhereItWasTold`. Make sure the file doesn't exist before the request, so the assertion proves the app created it.
-  - `LocalIssuerHost.StartHttpsAsync` leaves the default client (`client`) unable to trust the test certificate, so `GetAsync` fails against it. Build that client with the same certificate check as the plain client.
-  - Compare the presented certificate with the test certificate by thumbprint, not `Equals`, in every callback.
+- This is a second revision after the reviews of PR #150 at f03fbfd and ed9fe32. The code is already built; change only the following:
+  - Criterion 6 (first review): `TheAppWithDevelopmentSettingsAnswersItsHealthCheckAndCreatesItsDatabaseWhereItWasTold` must make sure the file doesn't exist before the request. It must also use the database path that `DevelopmentArguments` passes, rather than building the path a second time.
+  - Criterion 7 and the thumbprint rule (first review): both clients of `LocalIssuerHost.StartHttpsAsync` compare by thumbprint. This is already done; keep it.
+  - Criterion 8: `TheClientsOfTheHttpsHostRefuseACertificateThatIsNotTheTestCertificate` currently passes on any connection failure. Assert that the inner exception is an `AuthenticationException`.
+  - Criterion 4: the test is named as the owner now records it (see above). Take the test's name from the test file when you write the PR description's Scenarios line, not from this spec or the last description, and cite it in full.
 - Source for names: `tests/HouseTodoList.StubIssuer/LocalIssuerApp.cs` (`DefaultUrl`, `DefaultAppUrl`, `KeysPath`, `DefaultIssuer`, `DefaultAudience`; `BuildApp` sets `urls` only when absent), `src/HouseTodoList.Web/AccessAuthentication.cs` (`IssuerKey`, `KeysUrlKey`, `AudienceKey`, `KeysHttpClientName`, and `RequireHttps = true`, which stays), `Program.BuildApp(args, configureServices)` in Web, and `tests/HouseTodoList.UnitTests/LocalIssuerHost.cs`. `DefaultUrl` is internal to the stub; UnitTests already has access to it and to the constants.
 - `appsettings.Development.json` holds `Storage:DatabasePath` and the `Authentication` section. There is no `appsettings.json`; don't add one.
 - In a test the app's content root is not the Web project, so pass `--contentRoot` pointing at `src/HouseTodoList.Web` (found by walking up from `AppContext.BaseDirectory` to the solution file), and pass `--Storage:DatabasePath` for a temporary file.
