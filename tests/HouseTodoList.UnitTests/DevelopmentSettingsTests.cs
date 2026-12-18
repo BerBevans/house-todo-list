@@ -10,12 +10,14 @@ public sealed class DevelopmentSettingsTests : IDisposable
 {
     private readonly string folder = Directory.CreateTempSubdirectory("house-todo-list-").FullName;
 
+    private string DatabasePath => Path.Combine(folder, "house-todo.db");
+
     private string[] DevelopmentArguments =>
     [
         "--environment", "Development",
         "--contentRoot", SourceTree.WebProject,
         "--urls", "http://127.0.0.1:0",
-        $"--Storage:DatabasePath={Path.Combine(folder, "house-todo.db")}",
+        $"--Storage:DatabasePath={DatabasePath}",
     ];
 
     public void Dispose() => Directory.Delete(folder, recursive: true);
@@ -47,8 +49,7 @@ public sealed class DevelopmentSettingsTests : IDisposable
     [Fact]
     public async Task TheAppWithDevelopmentSettingsAnswersItsHealthCheckAndCreatesItsDatabaseWhereItWasTold()
     {
-        var databasePath = Path.Combine(folder, "house-todo.db");
-        Assert.False(File.Exists(databasePath));
+        Assert.False(File.Exists(DatabasePath));
         await using var app = Program.BuildApp(DevelopmentArguments);
         await app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
@@ -56,6 +57,6 @@ public sealed class DevelopmentSettingsTests : IDisposable
         using var response = await client.GetAsync(new Uri(Program.HealthPath, UriKind.Relative));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.True(File.Exists(databasePath));
+        Assert.True(File.Exists(DatabasePath));
     }
 }

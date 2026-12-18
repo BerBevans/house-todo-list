@@ -1,4 +1,5 @@
 using System.Net;
+using System.Security.Authentication;
 using System.Text.Json;
 using HouseTodoList.LocalIssuer;
 using Microsoft.AspNetCore.Builder;
@@ -167,8 +168,11 @@ public sealed class LocalIssuerTests
         using var host = await LocalIssuerHost.StartHttpsAsync("https://127.0.0.1:0", served, trusted);
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(LocalIssuerApp.KeysPath, UriKind.Relative));
 
-        await Assert.ThrowsAsync<HttpRequestException>(() => host.GetAsync(LocalIssuerApp.KeysPath));
-        await Assert.ThrowsAsync<HttpRequestException>(() => host.SendAsync(request));
+        var plain = await Assert.ThrowsAsync<HttpRequestException>(() => host.GetAsync(LocalIssuerApp.KeysPath));
+        var sent = await Assert.ThrowsAsync<HttpRequestException>(() => host.SendAsync(request));
+
+        Assert.IsType<AuthenticationException>(plain.InnerException);
+        Assert.IsType<AuthenticationException>(sent.InnerException);
     }
 
     [Fact]
