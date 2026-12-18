@@ -166,17 +166,23 @@ public sealed class LocalIssuerForwardingTests
     }
 
     [Theory]
-    [InlineData("POST", "/", HttpStatusCode.MethodNotAllowed)]
-    [InlineData("PUT", "/", HttpStatusCode.MethodNotAllowed)]
-    [InlineData("POST", "/lists", HttpStatusCode.NotFound)]
-    public async Task SignedOutTheRootAnswersOtherMethodsWithMethodNotAllowedAndOtherPathsWithNotFound(string method, string path, HttpStatusCode expected)
+    [InlineData("POST", "/")]
+    [InlineData("PUT", "/")]
+    [InlineData("DELETE", "/lists")]
+    [InlineData("POST", "/lists")]
+    [InlineData("POST", "/switch")]
+    public async Task SignedOutEveryMethodAndPathAnswersThePickerAndNothingIsForwarded(string method, string path)
     {
         using var app = await FakeApp.StartAsync();
         using var host = await StartAsync(app);
 
-        using var response = await SendAsync(host, new HttpMethod(method), path, null);
+        using var request = Request(new HttpMethod(method), path, null);
+        request.Content = new StringContent("name=milk", Encoding.UTF8, "application/x-www-form-urlencoded");
+        using var response = await host.SendAsync(request);
 
-        Assert.Equal(expected, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("<form", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.Empty(app.Received);
     }
 
@@ -200,8 +206,7 @@ public sealed class LocalIssuerForwardingTests
 
         using var response = await SendAsync(host, HttpMethod.Get, path, cookie);
 
-        var picker = path is "/" or "/switch";
-        Assert.Equal(picker ? HttpStatusCode.OK : HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Empty(app.Received);
     }
 
