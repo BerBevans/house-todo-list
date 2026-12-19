@@ -47,7 +47,7 @@ public static class StorageExtensions
             db.Database.Migrate();
             if (!db.Houses.Any())
             {
-                db.Houses.Add(new House(Guid.NewGuid(), SeededHouseName));
+                db.Houses.Add(new House(HouseId.New(), SeededHouseName));
                 db.SaveChanges();
             }
         }

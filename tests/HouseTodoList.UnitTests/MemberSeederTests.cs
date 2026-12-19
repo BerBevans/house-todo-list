@@ -4,7 +4,7 @@ namespace HouseTodoList.UnitTests;
 
 public sealed class MemberSeederTests
 {
-    private static readonly Guid HouseId = Guid.NewGuid();
+    private static readonly HouseId TheHouseId = HouseId.New();
 
     private readonly FakeMemberRepository members = new();
 
@@ -16,7 +16,23 @@ public sealed class MemberSeederTests
         Assert.Equal(
             [("alex@example.com", MemberRole.Owner), ("sam@example.com", MemberRole.Helper)],
             members.Stored.Select(m => (m.Email, m.Role)));
-        Assert.All(members.Stored, m => Assert.Equal(HouseId, m.HouseId));
+        Assert.All(members.Stored, m => Assert.Equal(TheHouseId, m.HouseId));
+    }
+
+    [Fact]
+    public async Task EveryNewMemberGetsAnIdOfItsOwn()
+    {
+        await Seed(Configured("alex@example.com", "Owner"), Configured("sam@example.com", "Helper"));
+
+        Assert.NotEqual(members.Stored[0].Id, members.Stored[1].Id);
+        Assert.All(members.Stored, m => Assert.NotEqual(Guid.Empty, m.Id.Value));
+    }
+
+    [Fact]
+    public void NewHouseIdsAreNeverEqual()
+    {
+        Assert.NotEqual(HouseId.New(), HouseId.New());
+        Assert.NotEqual(MemberId.New(), MemberId.New());
     }
 
     [Fact]
@@ -131,7 +147,7 @@ public sealed class MemberSeederTests
 
     private static ConfiguredMember Configured(string? email, string? role) => new(email, role);
 
-    private Task Seed(params ConfiguredMember[] configured) => new MemberSeeder(members).SeedAsync(HouseId, configured);
+    private Task Seed(params ConfiguredMember[] configured) => new MemberSeeder(members).SeedAsync(TheHouseId, configured);
 
     private sealed class FakeMemberRepository : IMemberRepository
     {
@@ -143,10 +159,10 @@ public sealed class MemberSeederTests
             return Task.CompletedTask;
         }
 
-        public Task<Member?> FindByEmailAsync(Guid houseId, string email, CancellationToken cancellationToken = default) =>
+        public Task<Member?> FindByEmailAsync(HouseId houseId, string email, CancellationToken cancellationToken = default) =>
             Task.FromResult(Stored.Find(m => m.HouseId == houseId && string.Equals(m.Email, email, StringComparison.OrdinalIgnoreCase)));
 
-        public Task<IReadOnlyList<Member>> ListAsync(Guid houseId, CancellationToken cancellationToken = default) =>
+        public Task<IReadOnlyList<Member>> ListAsync(HouseId houseId, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<Member>>(Stored.FindAll(m => m.HouseId == houseId));
     }
 }

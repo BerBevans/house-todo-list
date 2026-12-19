@@ -1,5 +1,6 @@
 using HouseTodoList.Core;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace HouseTodoList.Adapters;
 
@@ -15,6 +16,10 @@ public sealed class HouseTodoListDbContext(DbContextOptions<HouseTodoListDbConte
     /// <summary>The longest a stored role name may be.</summary>
     internal const int RoleMaxLength = 20;
 
+    private static readonly ValueConverter<HouseId, Guid> HouseIdConverter = new(id => id.Value, value => new HouseId(value));
+
+    private static readonly ValueConverter<MemberId, Guid> MemberIdConverter = new(id => id.Value, value => new MemberId(value));
+
     /// <summary>The houses; one row for now.</summary>
     public DbSet<House> Houses => Set<House>();
 
@@ -29,6 +34,7 @@ public sealed class HouseTodoListDbContext(DbContextOptions<HouseTodoListDbConte
         {
             house.ToTable("Houses");
             house.HasKey(h => h.Id);
+            house.Property(h => h.Id).HasConversion(HouseIdConverter);
             house.Property(h => h.Name).IsRequired().HasMaxLength(HouseNameMaxLength);
         });
 
@@ -36,6 +42,8 @@ public sealed class HouseTodoListDbContext(DbContextOptions<HouseTodoListDbConte
         {
             member.ToTable("Members");
             member.HasKey(m => m.Id);
+            member.Property(m => m.Id).HasConversion(MemberIdConverter);
+            member.Property(m => m.HouseId).HasConversion(HouseIdConverter);
             member.HasOne<House>().WithMany().HasForeignKey(m => m.HouseId).IsRequired();
             member.Property(m => m.Email).IsRequired().HasMaxLength(EmailMaxLength).UseCollation("NOCASE");
             member.Property(m => m.Role).IsRequired().HasConversion<string>().HasMaxLength(RoleMaxLength);

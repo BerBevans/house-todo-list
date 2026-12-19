@@ -4,7 +4,7 @@ namespace HouseTodoList.UnitTests;
 
 public sealed class HouseMembershipTests
 {
-    private static readonly House TheHouse = new(Guid.NewGuid(), "The house");
+    private static readonly House TheHouse = new(HouseId.New(), "The house");
 
     private readonly FakeMemberRepository members = new();
 
@@ -53,7 +53,7 @@ public sealed class HouseMembershipTests
     [Fact]
     public async Task AMemberOfAnotherHouseGetsNothing()
     {
-        AddMember(Guid.NewGuid(), "alex@example.com", MemberRole.Owner);
+        AddMember(HouseId.New(), "alex@example.com", MemberRole.Owner);
 
         Assert.Null(await FindMember("alex@example.com"));
     }
@@ -67,9 +67,9 @@ public sealed class HouseMembershipTests
     private Task<Member?> FindMember(string email) =>
         new HouseMembership(new FakeHouseRepository(), members).FindMemberAsync(email);
 
-    private Member AddMember(Guid houseId, string email, MemberRole role)
+    private Member AddMember(HouseId houseId, string email, MemberRole role)
     {
-        var member = new Member(Guid.NewGuid(), houseId, email, role);
+        var member = new Member(MemberId.New(), houseId, email, role);
         members.Stored.Add(member);
         return member;
     }
@@ -89,10 +89,10 @@ public sealed class HouseMembershipTests
             return Task.CompletedTask;
         }
 
-        public Task<Member?> FindByEmailAsync(Guid houseId, string email, CancellationToken cancellationToken = default) =>
+        public Task<Member?> FindByEmailAsync(HouseId houseId, string email, CancellationToken cancellationToken = default) =>
             Task.FromResult(Stored.Find(m => m.HouseId == houseId && string.Equals(m.Email, email, StringComparison.Ordinal)));
 
-        public Task<IReadOnlyList<Member>> ListAsync(Guid houseId, CancellationToken cancellationToken = default) =>
+        public Task<IReadOnlyList<Member>> ListAsync(HouseId houseId, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<Member>>(Stored.FindAll(m => m.HouseId == houseId));
     }
 }

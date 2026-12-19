@@ -12,12 +12,12 @@ public sealed class MemberRepository(HouseTodoListDbContext db) : IMemberReposit
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    public Task<Member?> FindByEmailAsync(Guid houseId, string email, CancellationToken cancellationToken = default)
+    public Task<Member?> FindByEmailAsync(HouseId houseId, string email, CancellationToken cancellationToken = default)
     {
         var normalised = Member.NormaliseEmail(email);
         return db.Members.AsNoTracking().SingleOrDefaultAsync(m => m.HouseId == houseId && m.Email == normalised, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<Member>> ListAsync(Guid houseId, CancellationToken cancellationToken = default) =>
+    public async Task<IReadOnlyList<Member>> ListAsync(HouseId houseId, CancellationToken cancellationToken = default) =>
         await db.Members.AsNoTracking().Where(m => m.HouseId == houseId).OrderBy(m => m.Email).ToListAsync(cancellationToken).ConfigureAwait(false);
 }

@@ -7,7 +7,7 @@ public sealed class MemberSeeder(IMemberRepository members)
     /// Checks every configured member, then adds those the house does not have yet.
     /// Throws <see cref="InvalidOperationException"/> naming the problem, before storing anything, if any is invalid.
     /// </summary>
-    public async Task SeedAsync(Guid houseId, IReadOnlyList<ConfiguredMember> configured, CancellationToken cancellationToken = default)
+    public async Task SeedAsync(HouseId houseId, IReadOnlyList<ConfiguredMember> configured, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(configured);
         var wanted = Validate(configured);
@@ -16,7 +16,7 @@ public sealed class MemberSeeder(IMemberRepository members)
         {
             if (await members.FindByEmailAsync(houseId, email, cancellationToken).ConfigureAwait(false) is null)
             {
-                await members.AddAsync(new Member(Guid.NewGuid(), houseId, email, role), cancellationToken).ConfigureAwait(false);
+                await members.AddAsync(new Member(MemberId.New(), houseId, email, role), cancellationToken).ConfigureAwait(false);
             }
         }
     }

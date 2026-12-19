@@ -7,8 +7,8 @@ public interface IMemberRepository
     Task AddAsync(Member member, CancellationToken cancellationToken = default);
 
     /// <summary>Finds the member of the house with this email, ignoring case, or null.</summary>
-    Task<Member?> FindByEmailAsync(Guid houseId, string email, CancellationToken cancellationToken = default);
+    Task<Member?> FindByEmailAsync(HouseId houseId, string email, CancellationToken cancellationToken = default);
 
     /// <summary>Lists the house's members.</summary>
-    Task<IReadOnlyList<Member>> ListAsync(Guid houseId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Member>> ListAsync(HouseId houseId, CancellationToken cancellationToken = default);
 }
