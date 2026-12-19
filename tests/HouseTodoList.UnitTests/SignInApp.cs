@@ -64,9 +64,6 @@ internal sealed class SignInApp : IDisposable
         return await StartAppAsync(stub, stub.Address, null, members).ConfigureAwait(false);
     }
 
-    /// <summary>Starts the app alone, as the Development settings leave it, with no members unless given.</summary>
-    internal static Task<SignInApp> StartAloneAsync() => StartWithPlainKeysAsync();
-
     /// <summary>Signs in at the stub as the email and returns the <c>Cookie</c> header it asked the client to send.</summary>
     internal async Task<string> SignInAsync(string email)
     {

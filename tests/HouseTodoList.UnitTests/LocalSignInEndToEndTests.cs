@@ -48,7 +48,7 @@ public sealed class LocalSignInEndToEndTests
     [Fact]
     public async Task TheHealthCheckAnswersWithoutSigningIn()
     {
-        using var host = await SignInApp.StartAloneAsync();
+        using var host = await SignInApp.StartWithPlainKeysAsync();
 
         using var response = await host.GetDirectlyAsync("/healthz");
 

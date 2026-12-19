@@ -15,11 +15,13 @@ dotnet dev-certs https
 dotnet dev-certs https --trust
 ```
 
-The first command creates the certificate. The second asks the system to trust it. On Windows and macOS that works. On Ubuntu, `--trust` doesn't add the certificate to the system or browser trust stores, so follow Microsoft's documented route for trusting the development certificate on Linux (see "Trust the certificate on Linux" in the ASP.NET Core documentation for `dev-certs`). That route is documented, not tested here. It applies on WSL too, which is Ubuntu from the app's point of view: trust the certificate inside the WSL distribution, because the app runs there. Only the app's key fetch uses this certificate, so your browser doesn't need to trust it.
+The first command creates the certificate. The second asks the system to trust it.
+
+On Linux, `dotnet dev-certs https --trust` adds the certificate to .NET's own per-user trust store, and that is all the app's key fetch needs. The command also prints a note about `SSL_CERT_DIR` and "There was an error trusting the HTTPS developer certificate". That concerns OpenSSL tools such as `curl` and browser certificate stores, which this setup doesn't need because the browser uses plain HTTP, so you can ignore the error. The same applies on WSL. This was tested on WSL Ubuntu with SDK 10.0.405. For the other trust routes, see https://aka.ms/dev-certs-trust.
 
 ### Make yourself a member
 
-No file in the repo lists a member, so you add yourself. Either on the command line, when starting the app:
+No file in the repo lists a member, so you add yourself. The app reads its members at start-up, so adding one afterwards needs a restart. Either on the command line, from `src/HouseTodoList.Web`, when starting the app:
 
 ```
 dotnet run -- --Members:0:Email=you@example.com --Members:0:Role=Owner
