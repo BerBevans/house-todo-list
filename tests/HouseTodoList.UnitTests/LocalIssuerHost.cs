@@ -45,6 +45,9 @@ internal sealed class LocalIssuerHost : IDisposable
 
     internal TokenSigner Signer => app.Services.GetRequiredService<TokenSigner>();
 
+    /// <summary>Tells the stub where the app is. It reads this when it first forwards a request, so call it before then.</summary>
+    internal void ForwardTo(string appUrl) => app.Configuration[LocalIssuerApp.AppUrlKey] = appUrl;
+
     internal static async Task<LocalIssuerHost> StartAsync(params string[] settings)
     {
         var clock = new TestClock(Now);
