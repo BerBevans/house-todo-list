@@ -1,5 +1,6 @@
 # One round of spec refinement, started by the owner applying needs-spec or commenting on an issue
-# that has it. The agent writes files only; the spec App's token posts them after it exits.
+# that has it. The agent writes files only; the spec App's token posts them after it exits. A round
+# that ends with the spec complete then asks the private repo to draft its holdout scenarios.
 name: Spec
 
 on:
@@ -21,7 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: BerBevans/harness-poc/actions/spec-agent@v0.22.1
+      - id: spec
+        uses: BerBevans/harness-poc/actions/spec-agent@v0.22.1
         with:
           owner-user-ids: 19948387
           factory-app-slugs: berbevans-factory-spec,berbevans-factory-implementer
@@ -34,3 +36,10 @@ jobs:
           r2-bucket: ${{ secrets.R2_BUCKET_NAME }}
           r2-access-key-id: ${{ secrets.R2_ACCESS_KEY_ID }}
           r2-secret-access-key: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      - if: steps.spec.outputs.outcome == 'complete'
+        uses: BerBevans/harness-poc/actions/holdout-request@v0.22.1
+        with:
+          holdout-repository: BerBevans/house-todo-list-acceptance-tests
+          issue: ${{ steps.spec.outputs.issue }}
+          app-client-id: ${{ vars.TEST_APP_CLIENT_ID }}
+          app-private-key: ${{ secrets.TEST_APP_PRIVATE_KEY }}
