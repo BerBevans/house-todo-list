@@ -59,6 +59,7 @@ public sealed class IdStorageTests : IDisposable
         Assert.Equal([MemberGuidText], await raw.Database.SqlQueryRaw<string>("SELECT Id AS Value FROM Members").ToListAsync().ConfigureAwait(true));
         Assert.Equal([HouseGuidText], await raw.Database.SqlQueryRaw<string>("SELECT HouseId AS Value FROM Members").ToListAsync().ConfigureAwait(true));
         Assert.Equal([HouseGuidText], await raw.Database.SqlQueryRaw<string>("SELECT Id AS Value FROM Houses WHERE Name = 'Number 12'").ToListAsync().ConfigureAwait(true));
+        Assert.Equal(["text"], await raw.Database.SqlQueryRaw<string>("SELECT typeof(Id) AS Value FROM Houses WHERE Name = 'Number 12'").ToListAsync().ConfigureAwait(true));
         Assert.Equal(["text"], await raw.Database.SqlQueryRaw<string>("SELECT typeof(Id) AS Value FROM Members").ToListAsync().ConfigureAwait(true));
         Assert.Equal(["text"], await raw.Database.SqlQueryRaw<string>("SELECT typeof(HouseId) AS Value FROM Members").ToListAsync().ConfigureAwait(true));
     }
@@ -84,7 +85,12 @@ public sealed class IdStorageTests : IDisposable
         Assert.Equal(new MemberId(Guid.Parse(MemberGuidText)), found.Id);
         Assert.Equal(new HouseId(Guid.Parse(HouseGuidText)), found.HouseId);
         using var raw = OpenDatabase();
-        Assert.Equal(["Number 12"], await raw.Database.SqlQueryRaw<string>("SELECT Name AS Value FROM Houses").ToListAsync().ConfigureAwait(true));
+        Assert.Equal([HouseGuidText], await raw.Database.SqlQueryRaw<string>("SELECT Id AS Value FROM Houses").ToListAsync().ConfigureAwait(true));
+        Assert.Equal([MemberGuidText], await raw.Database.SqlQueryRaw<string>("SELECT Id AS Value FROM Members").ToListAsync().ConfigureAwait(true));
+        Assert.Equal([HouseGuidText], await raw.Database.SqlQueryRaw<string>("SELECT HouseId AS Value FROM Members").ToListAsync().ConfigureAwait(true));
+        Assert.Equal(
+            ["20261206154909_CreateHouses", "20261206173803_CreateMembers"],
+            await raw.Database.GetAppliedMigrationsAsync().ConfigureAwait(true));
     }
 
     [Fact]

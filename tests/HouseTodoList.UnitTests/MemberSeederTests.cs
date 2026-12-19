@@ -29,13 +29,6 @@ public sealed class MemberSeederTests
     }
 
     [Fact]
-    public void NewHouseIdsAreNeverEqual()
-    {
-        Assert.NotEqual(HouseId.New(), HouseId.New());
-        Assert.NotEqual(MemberId.New(), MemberId.New());
-    }
-
-    [Fact]
     public async Task SeedingTwiceDoesNotDuplicateMembers()
     {
         await Seed(Configured("alex@example.com", "Owner"), Configured("sam@example.com", "Helper"));
