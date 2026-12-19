@@ -1,0 +1,11 @@
+{
+  "profiles": {
+    "HouseTodoList.Web": {
+      "commandName": "Project",
+      "applicationUrl": "http://127.0.0.1:5200",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}

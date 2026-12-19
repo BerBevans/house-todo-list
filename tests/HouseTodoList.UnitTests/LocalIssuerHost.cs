@@ -1,5 +1,8 @@
+using System.Security.Cryptography.X509Certificates;
 using HouseTodoList.LocalIssuer;
+using HouseTodoList.TestIssuer;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -13,21 +16,32 @@ internal sealed class LocalIssuerHost : IDisposable
 
     private readonly WebApplication app;
     private readonly HttpClient client;
+    private readonly HttpClientHandler clientHandler;
     private readonly HttpClientHandler plainHandler;
     private readonly HttpClient plainClient;
 
-    private LocalIssuerHost(WebApplication app, TestClock clock)
+    private LocalIssuerHost(WebApplication app, TestClock clock, X509Certificate2? trusted = null)
     {
         this.app = app;
         Clock = clock;
-        client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+        clientHandler = new HttpClientHandler { CheckCertificateRevocationList = true };
         plainHandler = new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false, CheckCertificateRevocationList = true };
+        if (trusted is not null)
+        {
+            var trustedThumbprint = trusted.Thumbprint;
+            clientHandler.ServerCertificateCustomValidationCallback = (_, certificate, _, _) => HasThumbprint(certificate, trustedThumbprint);
+            plainHandler.ServerCertificateCustomValidationCallback = (_, certificate, _, _) => HasThumbprint(certificate, trustedThumbprint);
+        }
+
+        client = new HttpClient(clientHandler, disposeHandler: false) { BaseAddress = new Uri(app.Urls.Single()) };
         plainClient = new HttpClient(plainHandler, disposeHandler: false) { BaseAddress = client.BaseAddress };
     }
 
     internal string Address => app.Urls.Single();
 
     internal TestClock Clock { get; }
+
+    internal string KeySetJson => app.Services.GetRequiredService<StubIssuer>().KeySetJson;
 
     internal TokenSigner Signer => app.Services.GetRequiredService<TokenSigner>();
 
@@ -38,6 +52,26 @@ internal sealed class LocalIssuerHost : IDisposable
         await app.StartAsync().ConfigureAwait(false);
         return new LocalIssuerHost(app, clock);
     }
+
+    /// <summary>
+    /// Starts the stub on the given HTTPS address, serving <paramref name="certificate"/>. Both its clients accept a
+    /// server certificate only when its thumbprint equals that of <paramref name="trusted"/>, which is
+    /// <paramref name="certificate"/> unless given.
+    /// </summary>
+    internal static async Task<LocalIssuerHost> StartHttpsAsync(string url, X509Certificate2 certificate, X509Certificate2? trusted = null)
+    {
+        var clock = new TestClock(Now);
+        var app = LocalIssuerApp.BuildApp(["--urls", url], services =>
+        {
+            services.AddSingleton<TimeProvider>(clock);
+            services.Configure<KestrelServerOptions>(options => options.ConfigureHttpsDefaults(https => https.ServerCertificate = certificate));
+        });
+        await app.StartAsync().ConfigureAwait(false);
+        return new LocalIssuerHost(app, clock, trusted ?? certificate);
+    }
+
+    private static bool HasThumbprint(X509Certificate2? presented, string thumbprint) =>
+        presented is not null && string.Equals(presented.Thumbprint, thumbprint, StringComparison.OrdinalIgnoreCase);
 
     internal Task<HttpResponseMessage> GetAsync(string path) => client.GetAsync(new Uri(path, UriKind.Relative));
 
@@ -89,6 +123,7 @@ internal sealed class LocalIssuerHost : IDisposable
     {
         client.Dispose();
         plainClient.Dispose();
+        clientHandler.Dispose();
         plainHandler.Dispose();
         ((IDisposable)app).Dispose();
     }
