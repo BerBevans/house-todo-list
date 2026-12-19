@@ -1,4 +1,5 @@
 using System.Net;
+using System.Security.Authentication;
 using System.Text.Json;
 using HouseTodoList.LocalIssuer;
 using Microsoft.AspNetCore.Builder;
@@ -125,11 +126,61 @@ public sealed class LocalIssuerTests
     }
 
     [Fact]
-    public void TheStubListensOnLoopbackPort5100ByDefault()
+    public void TheStubListensOnLoopbackPort5100ForTheBrowserAndLocalhostPort5101ForTheKeysByDefault()
     {
         using var app = LocalIssuerApp.BuildApp([]);
 
-        Assert.Equal("http://127.0.0.1:5100", app.Configuration["urls"]);
+        Assert.Equal("http://127.0.0.1:5100", LocalIssuerApp.DefaultHttpUrl);
+        Assert.Equal("https://localhost:5101", LocalIssuerApp.DefaultHttpsUrl);
+        Assert.Equal("http://127.0.0.1:5100;https://localhost:5101", app.Configuration["urls"]);
+    }
+
+    [Fact]
+    public async Task TheStubServesTheSameKeySetOverHttpsWithTheCertificateItIsGiven()
+    {
+        using var certificate = TestCertificate.Create();
+        using var host = await LocalIssuerHost.StartHttpsAsync("https://127.0.0.1:0", certificate);
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(LocalIssuerApp.KeysPath, UriKind.Relative));
+
+        using var response = await host.SendAsync(request);
+
+        Assert.StartsWith("https://", host.Address, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(host.KeySetJson, await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task TheDefaultClientOfTheHttpsHostTrustsTheTestCertificate()
+    {
+        using var certificate = TestCertificate.Create();
+        using var host = await LocalIssuerHost.StartHttpsAsync("https://127.0.0.1:0", certificate);
+
+        using var response = await host.GetAsync(LocalIssuerApp.KeysPath);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task TheClientsOfTheHttpsHostRefuseACertificateThatIsNotTheTestCertificate()
+    {
+        using var served = TestCertificate.Create();
+        using var trusted = TestCertificate.Create();
+        using var host = await LocalIssuerHost.StartHttpsAsync("https://127.0.0.1:0", served, trusted);
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(LocalIssuerApp.KeysPath, UriKind.Relative));
+
+        var plain = await Assert.ThrowsAsync<HttpRequestException>(() => host.GetAsync(LocalIssuerApp.KeysPath));
+        var sent = await Assert.ThrowsAsync<HttpRequestException>(() => host.SendAsync(request));
+
+        Assert.IsType<AuthenticationException>(plain.InnerException);
+        Assert.IsType<AuthenticationException>(sent.InnerException);
+    }
+
+    [Fact]
+    public async Task TheStubListensOnTheGivenHttpAddressAloneWithoutACertificate()
+    {
+        using var host = await LocalIssuerHost.StartAsync();
+
+        Assert.StartsWith("http://127.0.0.1:", host.Address, StringComparison.Ordinal);
     }
 
     [Fact]
