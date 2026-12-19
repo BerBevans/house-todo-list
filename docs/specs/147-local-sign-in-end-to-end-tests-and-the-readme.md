@@ -32,13 +32,14 @@ A developer can run the app with `dotnet run`, browse to the stub issuer over pl
 
 - **Given** the README
 - **When** a developer reads it from the top
-- **Then** it states, in order:
-  - the one-time certificate setup: `dotnet dev-certs https`, then `dotnet dev-certs https --trust`, and what that does and doesn't cover on Ubuntu and on WSL. For Ubuntu (the SDK pinned in `global.json`) it gives the documented route for trusting the development certificate, says that route is documented, not tested here, and says it applies on WSL too;
-  - how to start the app (`dotnet run` in the Web project, which uses its only launch profile, `HouseTodoList.Web`, and so runs in the Development environment at `http://127.0.0.1:5200`), then the stub (`dotnet run --project tests/HouseTodoList.StubIssuer`). It doesn't name a "Development" launch profile or use `--launch-profile Development`, which would fail;
-  - that the browser goes to `http://127.0.0.1:5100`, which needs no certificate, and that only the app's key fetch uses HTTPS (to `https://localhost:5101`);
-  - how to make yourself a member, either on the command line (`--Members:0:Email=you@example.com --Members:0:Role=Owner`) or with user secrets (`dotnet user-secrets set` in the Web project);
-  - how to switch emails at `/switch`;
-  - that there is no setting that skips authentication.
+- **Then** it states, in this order:
+  1. the one-time certificate setup: `dotnet dev-certs https`, then `dotnet dev-certs https --trust`, and what that does and doesn't cover on Linux (below);
+  2. how to make yourself a member, because members are read at start-up and adding one afterwards would need a restart: either on the command line (`--Members:0:Email=you@example.com --Members:0:Role=Owner`, run from `src/HouseTodoList.Web`) or with user secrets (`dotnet user-secrets set` in the Web project);
+  3. how to start the app (`dotnet run` in the Web project, which uses its only launch profile, `HouseTodoList.Web`, and so runs in the Development environment at `http://127.0.0.1:5200`), then the stub (`dotnet run --project tests/HouseTodoList.StubIssuer`). It doesn't name a "Development" launch profile or use `--launch-profile Development`, which would fail;
+  4. that the browser goes to `http://127.0.0.1:5100`, which needs no certificate, and that only the app's key fetch uses HTTPS (to `https://localhost:5101`);
+  5. how to switch emails at `/switch`.
+- The statement that there is no setting that skips authentication may stay in the README's introduction.
+- **Linux certificate trust (tested by the owner on WSL Ubuntu, SDK 10.0.405, 2026-12-19).** On Linux, `dotnet dev-certs https --trust` adds the certificate to .NET's own per-user trust store, and that is all the app's key fetch needs. The command also prints a note about `SSL_CERT_DIR` and "There was an error trusting the HTTPS developer certificate". That concerns OpenSSL tools such as `curl` and browser certificate stores, which this setup doesn't need because the browser uses plain HTTP, so the error can be ignored. The README says so, says the same applies on WSL, says it was tested on WSL Ubuntu with SDK 10.0.405 (not "documented, not tested here"), and links https://aka.ms/dev-certs-trust. The README doesn't claim the `SSL_CERT_DIR` route is required.
 - No file in the repo seeds a member.
 
 ## Out of scope
@@ -47,7 +48,7 @@ A developer can run the app with `dotnet run`, browse to the stub issuer over pl
 - The signed-out picker for every path (#136).
 - Changes to `Program`, `AccessAuthentication`, `LocalIssuerApp`, `appsettings.Production.json`, the Dockerfile, `deploy/` and `.github/`. Do not add an `appsettings.json` or seed a member in any settings file.
 - Any setting or test hook that relaxes `RequireHttps` or skips authentication.
-- Testing the Ubuntu or WSL certificate route. The owner checks it on the WSL machine while this PR is open, and any correction goes into this PR.
+- A test of the README, or of the Linux certificate route.
 
 ## Assumptions
 
@@ -56,8 +57,9 @@ A developer can run the app with `dotnet run`, browse to the stub issuer over pl
 3. The tests take `Issuer` and `Audience` from `appsettings.Development.json`, found by passing `--contentRoot` `SourceTree.WebProject` with `--environment Development`, as `DevelopmentSettingsTests` does. They override only `Authentication:KeysUrl`, because the test stub's port is picked by the system, and `Storage:DatabasePath` and `Members:0:*`. *(Confirmed by the owner: Development has the stub's default issuer and audience.)*
 4. The app's key fetch trusts the test certificate through the `AccessKeys` named `HttpClient` (`AccessAuthentication.KeysHttpClientName`), as `AccessApp` already replaces its primary handler. The handler compares the presented certificate's thumbprint with the one test certificate, and never returns `true` for everything. *(Confirmed by the owner, in #134.)*
 5. The stub's HTTPS endpoint in the tests is the forwarding stub itself, started with `LocalIssuerHost.StartHttpsAsync`, so the key set the app fetches is the one the forwarding stub signs with. *(Confirmed by the owner: each stub instance has its own key.)*
-6. The README is the repo's root `README.md`, which today holds only a title. *(Unconfirmed: nothing else in the repo is a README for developers.)*
+6. The README is the repo's root `README.md`. *(Unconfirmed: nothing else in the repo is a README for developers.)*
 7. The tests go in `HouseTodoList.UnitTests`, which already references Web, the stub and `TestIssuer`. *(Confirmed by the owner, in #134.)*
+8. The README links to https://aka.ms/dev-certs-trust for the Linux trust route rather than copying Microsoft's steps. *(Confirmed by the owner, 2026-12-19.)*
 
 ## Open questions
 
@@ -65,14 +67,18 @@ None.
 
 ## Size
 
-About 210 changed lines: production 0 (no code in `src/` changes), tests 90, test infrastructure 65 (the host that starts the app with the Development settings and the stub together and points the stub at the app, the small `LocalIssuerHost` member that sets the stub's `AppUrl`, and the handler that trusts the one certificate; the certificate and the HTTPS stub host already exist), configuration and docs 55 (the README). `packages.lock.json` is not counted.
+About 170 changed lines: production 0 (no code in `src/` changes), tests 70, test infrastructure 45 (the host that starts the app with the Development settings and the stub together, the small `LocalIssuerHost` member that points the stub at the app, and the handler that trusts the one certificate; the certificate and the HTTPS stub host already exist), configuration and docs 55 (the README). `packages.lock.json` is not counted.
 
 ## Notes for the implementer
 
 - Write and edit every file with the Edit or Write tool, never with Bash redirects or heredocs.
+- This spec is being revised after a first implementation (PR #153). Fix that PR rather than starting again:
+  - Replace the README's Ubuntu paragraph with the Linux certificate trust text in scenario 5, and put the README sections in the order given there.
+  - Delete the test host's `StartAloneAsync` (its name and summary don't match what it does), and have the health-check test call `StartWithPlainKeysAsync()` directly.
+  - The PR description's assumption about the README's Linux trust route must be updated to match the new text.
 - Source for names: `tests/HouseTodoList.StubIssuer/LocalIssuerApp.cs` (`DefaultHttpUrl`, `DefaultHttpsUrl`, `DefaultAppUrl`, `KeysPath`, `AppUrlKey`, `DefaultIssuer`, `DefaultAudience`), `src/HouseTodoList.Web/AccessAuthentication.cs` (`KeysHttpClientName`, `KeysUrlKey`, `RequireHttps = true`), `Program.BuildApp(args, configureServices)`, `tests/HouseTodoList.UnitTests/AccessApp.cs` (how a test replaces the key client's handler and starts the app with a temporary database), `DevelopmentSettingsTests.cs` (the Development arguments, `--contentRoot` and the temporary database) and `SourceTree.cs`. Earlier specs: `docs/specs/127`, `128`, `133` (the forwarder and the `AppUrl` setting), `146`.
 - Reuse what #146 added: `LocalIssuerHost.StartHttpsAsync(url, certificate, trusted)` starts a stub serving HTTPS with a given certificate (its own clients trust that certificate by thumbprint), and `TestCertificate.Create()` makes the self-signed `localhost` certificate. Don't write another HTTPS host or certificate.
-- The ordering is circular: the app's `KeysUrl` is read when the app is built and needs the stub's HTTPS port, while the stub forwards to the app's port. Start the stub first with `StartHttpsAsync("https://127.0.0.1:0", certificate)` (Kestrel doesn't support dynamic ports on `localhost`, as `LocalIssuerTests` already does), read its `Address`, then start the app on `--urls http://127.0.0.1:0` with `KeysUrl` set from it, then give the stub the app's address. The certificate's name (`localhost`) won't match the `127.0.0.1` address, which is fine: the key client compares thumbprints, so don't add a name check. The stub reads `AppUrl` from its configuration when `AppForwarder` is first resolved (on the first forwarded request), so it can be set after both have started, for example through the stub's `app.Configuration[LocalIssuerApp.AppUrlKey]`; `LocalIssuerHost` needs a small member for that, which counts as test infrastructure. Check this against `LocalIssuerApp.BuildApp` and `AppForwarder` before relying on it.
+- The ordering is circular: the app's `KeysUrl` is read when the app is built and needs the stub's HTTPS port, while the stub forwards to the app's port. Start the stub first with `StartHttpsAsync("https://127.0.0.1:0", certificate)` (Kestrel doesn't support dynamic ports on `localhost`, as `LocalIssuerTests` already does), read its `Address`, then start the app on `--urls http://127.0.0.1:0` with `KeysUrl` set from it, then give the stub the app's address. The certificate's name (`localhost`) won't match the `127.0.0.1` address, which is fine: the key client compares thumbprints, so don't add a name check. The stub reads `AppUrl` from its configuration when `AppForwarder` is first resolved, so it can be set after both have started.
 - Use a client with no cookie jar and no redirect following (as `LocalIssuerHost` does) and send the `stub-email` cookie by hand. `POST /sign-in` answers `303` with `Location: /`.
 - Scenario 3 must use one plain stub, started with `LocalIssuerHost.StartAsync`, as both the forwarder and the `KeysUrl` host. Don't use a second stub for the keys: each `StubIssuer` has its own key, so the app would answer `401` for a key mismatch even without `RequireHttps`, and the test couldn't fail.
 - `Program.SeedMembers` refuses an empty member list only in Production, so Development starts with none. Don't change that. Scenario 4 needs no member.
