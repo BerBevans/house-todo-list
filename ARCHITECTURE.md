@@ -19,12 +19,13 @@ One ASP.NET Core app (Razor Pages, rendered on the server) stores the house's jo
 | `HouseTodoList.Web` | Razor Pages, Access token validation, and the composition root `HouseTodoList.Web.Program` | Core; Adapters only from `Program`; never EF Core or SQLite |
 | `HouseTodoList.UnitTests` | Sociable tests of Core and Web, with the repositories and clock faked | Core, Web, `HouseTodoList.TestIssuer`, `HouseTodoList.StubIssuer` |
 | `HouseTodoList.IntegrationTests` | Adapters against a real SQLite file in a temporary folder | Adapters, Core |
-| `HouseTodoList.ArchitectureTests` | The rules in this table, and the owner's walk of every endpoint as a signed-in non-member (`MembershipGateRules`) | all product projects, `HouseTodoList.TestIssuer` |
+| `HouseTodoList.ArchitectureTests` | The rules in this table, the typed ID rule (`TypedIdRules`), and the owner's walk of every endpoint as a signed-in non-member (`MembershipGateRules`) | all product projects, `HouseTodoList.TestIssuer` |
 | `HouseTodoList.TestIssuer` | Test code: the test key, its published key set, and token signing (the `StubIssuer` class) | nothing in the solution. Only UnitTests, ArchitectureTests and `HouseTodoList.StubIssuer` may reference it |
 | `HouseTodoList.StubIssuer` | Test code: the local stub issuer host (root namespace `HouseTodoList.LocalIssuer`), which publishes the test key and signs tokens for local sign-in | `HouseTodoList.TestIssuer`. Only UnitTests may reference it; never a product project |
 
 The architecture tests in `HouseTodoList.ArchitectureTests` enforce these rules.
 
+- An ID has its own type, such as `HouseId`. In product code, a method parameter or property named `id`, or whose name ends in `Id`, is never an `int`, `long`, `Guid` or `string` (`TypedIdRules`).
 - Web counts as core code: it's unit-tested and mutation-tested. Keep page handlers thin and put the logic in Core's use cases.
 - `Program.Main` only calls `BuildApp(args).RunAsync()`. All registration happens in `Program.BuildApp`, which unit tests call directly or through `WebApplicationFactory` with the adapters swapped for fakes.
 - Each project has a placeholder type and test, there only to satisfy the harness. Delete it in the first ticket that adds real code to that project.
