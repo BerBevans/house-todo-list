@@ -9,7 +9,7 @@ public sealed class MemberStorageTests : IDisposable
 {
     private readonly string folder = Directory.CreateTempSubdirectory("house-todo-list-").FullName;
     private readonly ServiceProvider provider;
-    private readonly Guid houseId;
+    private readonly HouseId houseId;
 
     public MemberStorageTests()
     {
@@ -30,7 +30,7 @@ public sealed class MemberStorageTests : IDisposable
     [Fact]
     public async Task AMemberIsStoredAndFoundByEmailIgnoringCase()
     {
-        var added = new Member(Guid.NewGuid(), houseId, "Alex@Example.com", MemberRole.Owner);
+        var added = new Member(MemberId.New(), houseId, "Alex@Example.com", MemberRole.Owner);
 
         var found = await RunAsync(async (_, members) =>
         {
@@ -46,8 +46,8 @@ public sealed class MemberStorageTests : IDisposable
     {
         await RunAsync(async (db, _) =>
         {
-            db.Members.Add(new Member(Guid.NewGuid(), houseId, "alex@example.com", MemberRole.Owner));
-            db.Members.Add(new Member(Guid.NewGuid(), houseId, "ALEX@example.com", MemberRole.Helper));
+            db.Members.Add(new Member(MemberId.New(), houseId, "alex@example.com", MemberRole.Owner));
+            db.Members.Add(new Member(MemberId.New(), houseId, "ALEX@example.com", MemberRole.Helper));
             await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync()).ConfigureAwait(false);
             return 0;
         }).ConfigureAwait(true);
@@ -56,14 +56,14 @@ public sealed class MemberStorageTests : IDisposable
     [Fact]
     public async Task AMemberOfAnotherHouseIsNeverReturned()
     {
-        var otherHouse = Guid.NewGuid();
+        var otherHouse = HouseId.New();
 
         var (found, ownFound, listed, ownListed) = await RunAsync(async (db, members) =>
         {
             db.Houses.Add(new House(otherHouse, "Next door"));
             await db.SaveChangesAsync().ConfigureAwait(false);
-            await members.AddAsync(new Member(Guid.NewGuid(), houseId, "alex@example.com", MemberRole.Owner)).ConfigureAwait(false);
-            await members.AddAsync(new Member(Guid.NewGuid(), otherHouse, "pat@example.com", MemberRole.Helper)).ConfigureAwait(false);
+            await members.AddAsync(new Member(MemberId.New(), houseId, "alex@example.com", MemberRole.Owner)).ConfigureAwait(false);
+            await members.AddAsync(new Member(MemberId.New(), otherHouse, "pat@example.com", MemberRole.Helper)).ConfigureAwait(false);
             return (
                 await members.FindByEmailAsync(otherHouse, "alex@example.com").ConfigureAwait(false),
                 await members.FindByEmailAsync(houseId, "alex@example.com").ConfigureAwait(false),
@@ -83,7 +83,7 @@ public sealed class MemberStorageTests : IDisposable
         await RunAsync(async (_, members) =>
         {
             await Assert.ThrowsAsync<DbUpdateException>(
-                () => members.AddAsync(new Member(Guid.NewGuid(), Guid.NewGuid(), "alex@example.com", MemberRole.Owner))).ConfigureAwait(false);
+                () => members.AddAsync(new Member(MemberId.New(), HouseId.New(), "alex@example.com", MemberRole.Owner))).ConfigureAwait(false);
             return 0;
         }).ConfigureAwait(true);
     }
@@ -93,7 +93,7 @@ public sealed class MemberStorageTests : IDisposable
     {
         var role = await RunAsync(async (db, members) =>
         {
-            await members.AddAsync(new Member(Guid.NewGuid(), houseId, "sam@example.com", MemberRole.Helper)).ConfigureAwait(false);
+            await members.AddAsync(new Member(MemberId.New(), houseId, "sam@example.com", MemberRole.Helper)).ConfigureAwait(false);
             return await db.Database.SqlQueryRaw<string>("SELECT Role AS Value FROM Members").SingleAsync().ConfigureAwait(false);
         }).ConfigureAwait(true);
 

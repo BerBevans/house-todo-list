@@ -24,7 +24,7 @@ public sealed class StorageTests : IDisposable
 
         Assert.True(File.Exists(DatabasePath));
         var house = Assert.Single(await ReadHousesAsync(provider).ConfigureAwait(true));
-        Assert.NotEqual(Guid.Empty, house.Id);
+        Assert.NotEqual(new HouseId(Guid.Empty), house.Id);
         Assert.Equal("Our house", house.Name);
         Assert.Equal(["20261206154909_CreateHouses", "20261206173803_CreateMembers"], await AppliedMigrationsAsync(provider).ConfigureAwait(true));
     }
