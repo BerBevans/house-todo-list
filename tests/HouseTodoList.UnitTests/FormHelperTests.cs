@@ -49,6 +49,9 @@ public sealed class FormHelperTests
         using var page = await app.SendWithTokenAsync(TestForms.FormPath, app.Token());
         using var body = new FormUrlEncodedContent(Title);
 
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        Assert.Contains(page.Headers.GetValues("Set-Cookie"), cookie => cookie.StartsWith(".AspNetCore.Antiforgery.", StringComparison.Ordinal));
+
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(TestForms.FormPath, UriKind.Relative)) { Content = body };
         request.Headers.Add(AccessAuthentication.TokenHeader, app.Token());
         using var response = await app.SendAsync(request);
@@ -62,11 +65,11 @@ public sealed class FormHelperTests
         var log = new List<string>();
         using var app = await AccessApp.StartAsync(web => TestForms.Map(web, log), [.. AccessApp.Settings(), .. AccessApp.OwnerSettings]);
 
-        var failure = await Assert.ThrowsAsync<Xunit.Sdk.FailException>(() => app.SubmitFormAsync("/test-form-missing", Title));
+        var failure = await Assert.ThrowsAsync<Xunit.Sdk.FailException>(() => app.SubmitFormAsync(TestForms.MissingFormPath, Title));
 
         Assert.Contains("/test-form-missing", failure.Message, StringComparison.Ordinal);
         Assert.Contains("404", failure.Message, StringComparison.Ordinal);
-        Assert.Empty(log);
+        Assert.Equal(["GET"], log.Select(entry => entry.Split(' ')[0]));
     }
 
     [Fact]

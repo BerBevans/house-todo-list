@@ -14,6 +14,7 @@ internal static partial class TestForms
     internal const string FormPath = "/test-form";
     internal const string FormWithoutTokenPath = "/test-form-without-token";
     internal const string RedirectingFormPath = "/test-form-redirecting";
+    internal const string MissingFormPath = "/test-form-missing";
     internal const string TokenField = "__RequestVerificationToken";
 
     [GeneratedRegex(""""<input[^>]*\bname="__RequestVerificationToken"[^>]*\bvalue="([^"]*)"""", RegexOptions.IgnoreCase)]
@@ -30,6 +31,12 @@ internal static partial class TestForms
         app.MapGet(FormPath, (HttpContext context, IAntiforgery antiforgery) => Page(context, antiforgery, log, withToken: true));
         app.MapGet(RedirectingFormPath, (HttpContext context, IAntiforgery antiforgery) => Page(context, antiforgery, log, withToken: true));
         app.MapGet(FormWithoutTokenPath, (HttpContext context, IAntiforgery antiforgery) => Page(context, antiforgery, log, withToken: false));
+        app.MapGet(MissingFormPath, (HttpContext context) =>
+        {
+            log?.Add($"GET {context.Request.Path.Value} {Header(context)}");
+            return Results.NotFound();
+        });
+        app.MapPost(MissingFormPath, (HttpContext context, IAntiforgery antiforgery) => Post(context, antiforgery, log, redirect: false));
         app.MapPost(FormPath, (HttpContext context, IAntiforgery antiforgery) => Post(context, antiforgery, log, redirect: false));
         app.MapPost(FormWithoutTokenPath, (HttpContext context, IAntiforgery antiforgery) => Post(context, antiforgery, log, redirect: false));
         app.MapPost(RedirectingFormPath, (HttpContext context, IAntiforgery antiforgery) => Post(context, antiforgery, log, redirect: true));
