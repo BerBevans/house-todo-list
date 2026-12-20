@@ -26,7 +26,9 @@ public sealed class FormHelperTests
     {
         var log = new List<string>();
         using var app = await AccessApp.StartAsync(web => TestForms.Map(web, log), [.. AccessApp.Settings(), .. AccessApp.OwnerSettings]);
-        var token = app.Token();
+        var token = app.Token(lifetime: TimeSpan.FromHours(2));
+
+        Assert.NotEqual(app.Token(), token);
 
         using var response = await app.SubmitFormAsync(TestForms.FormPath, Title, token);
 
@@ -44,9 +46,27 @@ public sealed class FormHelperTests
     {
         using var app = await AccessApp.StartAsync(TestForms.Map, [.. AccessApp.Settings(), .. AccessApp.OwnerSettings]);
 
-        using var response = await app.SendAsync(TestForms.FormPath, HttpMethod.Post, (AccessAuthentication.TokenHeader, app.Token()));
+        using var page = await app.SendWithTokenAsync(TestForms.FormPath, app.Token());
+        using var body = new FormUrlEncodedContent(Title);
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(TestForms.FormPath, UriKind.Relative)) { Content = body };
+        request.Headers.Add(AccessAuthentication.TokenHeader, app.Token());
+        using var response = await app.SendAsync(request);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task AFormAtAPathTheAppDoesNotHaveFailsTheTestAndMakesNoPost()
+    {
+        var log = new List<string>();
+        using var app = await AccessApp.StartAsync(web => TestForms.Map(web, log), [.. AccessApp.Settings(), .. AccessApp.OwnerSettings]);
+
+        var failure = await Assert.ThrowsAsync<Xunit.Sdk.FailException>(() => app.SubmitFormAsync("/test-form-missing", Title));
+
+        Assert.Contains("/test-form-missing", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("404", failure.Message, StringComparison.Ordinal);
+        Assert.Empty(log);
     }
 
     [Fact]

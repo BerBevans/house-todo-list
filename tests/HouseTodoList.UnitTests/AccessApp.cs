@@ -87,6 +87,8 @@ internal sealed class AccessApp : IDisposable
             hasStart ? Now + (startsIn ?? TimeSpan.FromHours(-1)) : null,
             hasExpiry ? Now + (lifetime ?? TimeSpan.FromHours(1)) : null);
 
+    internal Task<HttpResponseMessage> SendAsync(HttpRequestMessage request) => client.SendAsync(request);
+
     internal async Task<HttpResponseMessage> SendAsync(string path, HttpMethod? method = null, params (string Name, string Value)[] headers)
     {
         using var request = new HttpRequestMessage(method ?? HttpMethod.Get, new Uri(path, UriKind.Relative));
@@ -100,13 +102,18 @@ internal sealed class AccessApp : IDisposable
 
     /// <summary>
     /// Loads the form's page with the sign-in token, reads the anti-forgery token from its markup and posts the fields with
-    /// both and the same sign-in header. The token defaults to the one <see cref="Token"/> gives. A page with no
-    /// anti-forgery token fails the calling test before any post. A redirect in the answer is not followed.
+    /// both and the same sign-in header. The token defaults to the one <see cref="Token"/> gives. A page that doesn't
+    /// answer 200, or has no anti-forgery token, fails the calling test before any post. A redirect in the answer is not followed.
     /// </summary>
     internal async Task<HttpResponseMessage> SubmitFormAsync(string path, IEnumerable<KeyValuePair<string, string>> fields, string? token = null)
     {
         token ??= Token();
         using var page = await SendWithTokenAsync(path, token).ConfigureAwait(false);
+        if (page.StatusCode != HttpStatusCode.OK)
+        {
+            Assert.Fail($"Loading {path} answered {(int)page.StatusCode}, not 200.");
+        }
+
         var antiforgery = TestForms.TokenIn(await page.Content.ReadAsStringAsync().ConfigureAwait(false));
 
         using var content = new FormUrlEncodedContent([.. fields, new KeyValuePair<string, string>(TestForms.TokenField, antiforgery)]);
