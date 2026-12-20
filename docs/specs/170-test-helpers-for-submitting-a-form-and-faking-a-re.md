@@ -28,7 +28,8 @@ The rule for the `sub` claim: when `StubIssuer.CreateToken` is given an email, t
 
 ### 3. A post without a token is refused
 
-- **Given** the form of scenario 1, and a test that has loaded `/test-form` first with the sign-in header, so the client holds the anti-forgery cookie the page set
+- **Given** the form of scenario 1, and a test that has loaded `/test-form` first with the sign-in header
+- **And** the page load answers 200 and sets the anti-forgery cookie, so the client holds it, and the test asserts both of these before it posts
 - **When** the test posts a form body with `Title` and no `__RequestVerificationToken`, with the same sign-in header
 - **Then** the framework's check refuses the post and the handler answers 400
 
@@ -106,11 +107,13 @@ The rule for the `sub` claim: when `StubIssuer.CreateToken` is given an email, t
 - **Then** the post is accepted with status 200
 - **And** this test fails if the `sub` claim is taken out of the stub's tokens
 
-### 16. A form at a path the app doesn't have fails the test
+### 16. A form whose page answers 404 fails the test without a post
 
-- **Given** the app is running and has no page at `/test-form-missing`
+- **Given** the app is running with a test-only page at `/test-form-missing` whose GET answers 404, and a test-only handler for its post, and both the GET and the post handler log the request they receive in the way the other test forms do
 - **When** a test submits the form at `/test-form-missing` with the helper
-- **Then** the helper fails with a message containing `/test-form-missing` and `404`, and it makes no post
+- **Then** the helper fails with a message containing `/test-form-missing` and `404`
+- **And** the request log holds that one GET and no post
+- **And** this test fails if the helper posts the form to that path
 
 ## Out of scope
 
@@ -124,7 +127,7 @@ The rule for the `sub` claim: when `StubIssuer.CreateToken` is given an email, t
 
 ## Assumptions
 
-1. The test-only form pages are `/test-form`, `/test-form-without-token` and `/test-form-redirecting`, each with a field named `Title` and a post to the same address. They live in the unit tests only. *(Confirmed by the owner.)*
+1. The test-only form pages are `/test-form`, `/test-form-without-token`, `/test-form-redirecting` and `/test-form-missing`, each with a field named `Title` and a post to the same address; `/test-form-missing` answers 404 to its GET. They live in the unit tests only. *(Confirmed by the owner.)*
 2. The form helper takes the page's path, the field values as name and value pairs, and the token for the sign-in header; the helper can default the token to the one `AccessApp.Token()` gives for `owner1@example.com`. *(Confirmed by the owner.)*
 3. The helper finds the token as the hidden input named `__RequestVerificationToken`, the name Razor Pages and the framework's tag helpers use. *(Confirmed by the owner.)*
 4. The fake repository sits in the unit tests, is a plain class implementing `IJobRepository`, and has a way to add jobs of any house and created time before or after the app starts. *(Confirmed by the owner.)*
@@ -142,14 +145,13 @@ None.
 
 ## Size
 
-About 343 changed lines, within the 400 the owner approved for this issue: production 0 (logic and wiring), tests 140, test infrastructure 135, configuration and docs 5 (the `sub` claim and the method's summary in the test issuer). This is the built PR's 318 lines plus about 25 for this round: the page-load check in the helper (about 8), scenario 16's test (about 8), and the changes to the tests of scenarios 2 and 3 (about 9).
+About 353 changed lines, within the 400 the owner approved for this issue: production 0 (logic and wiring), tests about 170, test infrastructure about 178, configuration and docs 5 (the `sub` claim and the method's summary in the test issuer). This is the built PR's 338 lines plus about 15 for this round: the 404 page and its logging post handler (about 8), the stronger scenario 16 test (about 3), and the page-load assertions in scenario 3's test (about 4).
 
 ## Notes for the implementer
 
-- This round is a fix on the existing branch for #172. Make only these three changes and leave the rest of the PR as it is:
-  1. Scenario 2's test: give the helper a token valid for `owner1@example.com` that differs from `AccessApp.Token()`'s default (for example a different `lifetime`), and assert that the page load and the post carry that token. It must fail if the helper ignores its argument and uses the default.
-  2. Scenario 3's test: load `/test-form` first so the client holds the anti-forgery cookie, then post a form body with `Title` and no `__RequestVerificationToken`, with the same sign-in header, and expect 400.
-  3. The helper: when the page load doesn't answer 200 (a 401, 403, 404 or 500), fail before any post with a message giving the path and the status code, instead of reporting a missing token. Add scenario 16's test. Scenario 4 stays as it is.
+- This round is a fix on the existing branch for #172. Make only these two changes and leave the rest of the PR as it is, the helper included:
+  1. Scenario 16's test: map a test-only page at `/test-form-missing` whose GET answers 404, plus a handler for its post, both logging the request the way the other test forms do. Assert the helper's failure message contains `/test-form-missing` and `404`, and that the log holds that one GET and no post. It must fail if the helper posts the form to that path.
+  2. Scenario 3's test: after loading `/test-form`, assert that the page load answers 200 and sets the anti-forgery cookie, before posting the form body with `Title` and no `__RequestVerificationToken`.
 - `tests/HouseTodoList.UnitTests/AccessApp.cs`: the existing `StartAsync` overloads are used by existing tests and must keep working unchanged. The handler (`AllowAutoRedirect = false`, cookie container) and the client stay as they are.
 - The sign-in header name is `AccessAuthentication.TokenHeader`; `AccessApp.Token()` signs a token with the test key. `AccessApp.OwnerSettings` makes `owner1@example.com` a member. Never replace the authentication handler or skip authentication.
 - Test handlers call `IAntiforgery.IsRequestValidAsync(context)` and return `Results.BadRequest()` when it is false, never `ValidateRequestAsync`.
