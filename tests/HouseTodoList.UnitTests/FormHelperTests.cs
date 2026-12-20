@@ -85,6 +85,19 @@ public sealed class FormHelperTests
     }
 
     [Fact]
+    public async Task AFieldTheFormDoesNotHaveFailsTheTestAndMakesNoPost()
+    {
+        var log = new List<string>();
+        using var app = await AccessApp.StartAsync(web => TestForms.Map(web, log), [.. AccessApp.Settings(), .. AccessApp.OwnerSettings]);
+
+        var failure = await Assert.ThrowsAsync<Xunit.Sdk.FailException>(() => app.SubmitFormAsync(TestForms.FormPath, [new("Titel", "Fix the gutter")]));
+
+        Assert.Contains("Titel", failure.Message, StringComparison.Ordinal);
+        Assert.Contains(TestForms.FormPath, failure.Message, StringComparison.Ordinal);
+        Assert.Equal(["GET"], log.Select(entry => entry.Split(' ')[0]));
+    }
+
+    [Fact]
     public async Task ARedirectAfterThePostIsReturnedNotFollowed()
     {
         using var app = await AccessApp.StartAsync(TestForms.Map, [.. AccessApp.Settings(), .. AccessApp.OwnerSettings]);

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using HouseTodoList.Core;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
@@ -131,7 +132,7 @@ public sealed class JobsPageTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task AnAddedJobIsStoredWithTheMembersHouseAndTheClocksTimeAndAnotherHousesJobsAreNotListed()
     {
-        await jobs.AddAsync(new Job(JobId.New(), HouseId.New(), "Another house's job", AccessApp.Now.AddHours(-1)));
+        await jobs.AddAsync(new Job(JobId.New(), HouseId.New(), "Neighbours job", AccessApp.Now.AddHours(-1)));
 
         await Submit("Our job");
         var page = await Load();
@@ -139,7 +140,7 @@ public sealed class JobsPageTests : IAsyncLifetime, IDisposable
         var stored = Assert.Single(await jobs.ListAsync(houseId));
         Assert.Equal(("Our job", AccessApp.Now), (stored.Title, stored.Created));
         Assert.Contains("Our job", page, StringComparison.Ordinal);
-        Assert.DoesNotContain("Another house's job", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("Neighbours job", page, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -150,8 +151,78 @@ public sealed class JobsPageTests : IAsyncLifetime, IDisposable
         Assert.Contains("name=\"viewport\"", page, StringComparison.Ordinal);
         Assert.Contains("form input { width: 100%; min-height: 44px;", page, StringComparison.Ordinal);
         Assert.Contains("form button { min-height: 44px;", page, StringComparison.Ordinal);
-        Assert.Contains("font-size: 1rem", page, StringComparison.Ordinal);
         Assert.Contains(".job-title { overflow-wrap: anywhere; }", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheFormsOwnStyleRuleSizesItsTextInRem()
+    {
+        var page = await Load();
+
+        var rule = Regex.Match(page, @"form label, form input, form button \{([^}]*)\}");
+
+        Assert.True(rule.Success);
+        Assert.Contains("font-size: 1rem", rule.Groups[1].Value, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheFormHasASubmitButtonLabelledAddJob()
+    {
+        var page = await Load();
+
+        var form = Regex.Match(page, "<form[^>]*>(.*?)</form>", RegexOptions.Singleline);
+
+        Assert.True(form.Success);
+        Assert.Matches("<button[^>]*type=\"submit\"[^>]*>Add job</button>", form.Groups[1].Value);
+    }
+
+    [Fact]
+    public async Task TheFormComesAfterTheHeadingAndBeforeEveryJob()
+    {
+        await jobs.AddAsync(new Job(JobId.New(), houseId, "Second job", AccessApp.Now.AddHours(-2)));
+        await jobs.AddAsync(new Job(JobId.New(), houseId, "Third job", AccessApp.Now.AddHours(-1)));
+        await jobs.AddAsync(new Job(JobId.New(), houseId, "First job", AccessApp.Now.AddHours(-3)));
+
+        var page = await Load();
+
+        var heading = page.IndexOf("<h1>Jobs</h1>", StringComparison.Ordinal);
+        var field = page.IndexOf("name=\"Title\"", StringComparison.Ordinal);
+        var button = page.IndexOf("Add job", StringComparison.Ordinal);
+        var positions = InOrder.Select(title => page.IndexOf(title, StringComparison.Ordinal)).ToList();
+        Assert.True(heading >= 0);
+        Assert.True(heading < field);
+        Assert.True(field < button);
+        Assert.All(positions, position => Assert.True(button < position));
+        Assert.Equal(positions.Order(), positions);
+    }
+
+    [Fact]
+    public async Task TheFormComesBeforeTheTextForAHouseWithNoJobs()
+    {
+        var page = await Load();
+
+        var button = page.IndexOf("Add job", StringComparison.Ordinal);
+        var none = page.IndexOf("No jobs yet.", StringComparison.Ordinal);
+        Assert.True(button >= 0);
+        Assert.True(button < none);
+    }
+
+    [Fact]
+    public async Task ARefusedAddShowsItsMessageAndTheFieldAboveTheList()
+    {
+        await jobs.AddAsync(new Job(JobId.New(), houseId, "Fix the leaking tap", AccessApp.Now));
+
+        using var response = await Submit("");
+        var page = await response.Content.ReadAsStringAsync();
+
+        var message = page.IndexOf("Enter a title.", StringComparison.Ordinal);
+        var field = page.IndexOf("name=\"Title\"", StringComparison.Ordinal);
+        var job = page.IndexOf("Fix the leaking tap", StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(field >= 0);
+        Assert.True(field < message);
+        Assert.True(message < job);
+        Assert.Contains("value=\"\"", page, StringComparison.Ordinal);
     }
 
     [Fact]

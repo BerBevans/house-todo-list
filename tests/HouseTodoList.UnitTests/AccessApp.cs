@@ -103,7 +103,7 @@ internal sealed class AccessApp : IDisposable
     /// <summary>
     /// Loads the form's page with the sign-in token, reads the anti-forgery token from its markup and posts the fields with
     /// both and the same sign-in header. The token defaults to the one <see cref="Token"/> gives. A page that doesn't
-    /// answer 200, or has no anti-forgery token, fails the calling test before any post. A redirect in the answer is not followed.
+    /// answer 200, has no anti-forgery token, or lacks one of the fields to post, fails the calling test before any post. A redirect in the answer is not followed.
     /// </summary>
     internal async Task<HttpResponseMessage> SubmitFormAsync(string path, IEnumerable<KeyValuePair<string, string>> fields, string? token = null)
     {
@@ -114,9 +114,17 @@ internal sealed class AccessApp : IDisposable
             Assert.Fail($"Loading {path} answered {(int)page.StatusCode}, not 200.");
         }
 
-        var antiforgery = TestForms.TokenIn(await page.Content.ReadAsStringAsync().ConfigureAwait(false));
+        var html = await page.Content.ReadAsStringAsync().ConfigureAwait(false);
+        var antiforgery = TestForms.TokenIn(html);
+        var posted = fields.ToList();
+        var known = TestForms.FieldNamesIn(html);
+        var unknown = posted.Find(field => !known.Contains(field.Key));
+        if (unknown.Key is not null)
+        {
+            Assert.Fail($"The form at {path} has no field named {unknown.Key}.");
+        }
 
-        using var content = new FormUrlEncodedContent([.. fields, new KeyValuePair<string, string>(TestForms.TokenField, antiforgery)]);
+        using var content = new FormUrlEncodedContent([.. posted, new KeyValuePair<string, string>(TestForms.TokenField, antiforgery)]);
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(path, UriKind.Relative)) { Content = content };
         request.Headers.Add(AccessAuthentication.TokenHeader, token);
         return await client.SendAsync(request).ConfigureAwait(false);

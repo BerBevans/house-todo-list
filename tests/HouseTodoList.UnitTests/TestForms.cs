@@ -20,6 +20,9 @@ internal static partial class TestForms
     [GeneratedRegex(""""<input[^>]*\bname="__RequestVerificationToken"[^>]*\bvalue="([^"]*)"""", RegexOptions.IgnoreCase)]
     private static partial Regex TokenInput();
 
+    [GeneratedRegex(""""<(?:input|textarea|select)\b[^>]*?\bname="([^"]*)"""", RegexOptions.IgnoreCase)]
+    private static partial Regex FieldName();
+
     /// <summary>
     /// Maps the three forms, and a page that answers 404 with a post handler of its own. Each form's page sets the anti-forgery
     /// cookie as the framework does, except the one without a token.
@@ -57,6 +60,10 @@ internal static partial class TestForms
 
         return WebUtility.HtmlDecode(match.Groups[1].Value);
     }
+
+    /// <summary>The names of the inputs, text areas and selects in the page's markup.</summary>
+    internal static IReadOnlyList<string> FieldNamesIn(string html) =>
+        [.. FieldName().Matches(html).Select(match => WebUtility.HtmlDecode(match.Groups[1].Value))];
 
     private static IResult Page(HttpContext context, IAntiforgery antiforgery, List<string>? log, bool withToken)
     {
