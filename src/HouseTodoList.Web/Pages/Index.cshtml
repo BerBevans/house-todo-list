@@ -1,6 +1,15 @@
 @page "/"
 @model IndexModel
 <h1>Jobs</h1>
+<form method="post">
+    <label for="Title">Title</label>
+    <input id="Title" name="Title" type="text" value="@Model.Title" autocomplete="off">
+    @if (Model.TitleMessage is not null)
+    {
+        <p class="error" role="alert">@Model.TitleMessage</p>
+    }
+    <button type="submit">Add job</button>
+</form>
 @if (Model.Jobs.Count == 0)
 {
     <p>No jobs yet.</p>
@@ -14,12 +23,3 @@ else
         }
     </ul>
 }
-<form method="post">
-    <label for="Title">Title</label>
-    <input id="Title" name="Title" type="text" value="@Model.Title" autocomplete="off">
-    @if (Model.TitleMessage is not null)
-    {
-        <p class="error" role="alert">@Model.TitleMessage</p>
-    }
-    <button type="submit">Add job</button>
-</form>
