@@ -1,3 +1,25 @@
 @page "/"
-<h1>House Todo List</h1>
-<p>Welcome home.</p>
+@model IndexModel
+<h1>Jobs</h1>
+@if (Model.Jobs.Count == 0)
+{
+    <p>No jobs yet.</p>
+}
+else
+{
+    <ul class="jobs">
+        @foreach (var job in Model.Jobs)
+        {
+            <li class="job-title">@job.Title</li>
+        }
+    </ul>
+}
+<form method="post">
+    <label for="Title">Title</label>
+    <input id="Title" name="Title" type="text" value="@Model.Title" autocomplete="off">
+    @if (Model.TitleMessage is not null)
+    {
+        <p class="error" role="alert">@Model.TitleMessage</p>
+    }
+    <button type="submit">Add job</button>
+</form>
