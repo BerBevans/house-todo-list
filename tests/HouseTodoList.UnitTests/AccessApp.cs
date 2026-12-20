@@ -27,7 +27,7 @@ internal sealed class AccessApp : IDisposable
     private readonly HttpClient client;
     private readonly KeysHandler keys;
 
-    private AccessApp(string[] settings, Action<WebApplication>? map)
+    private AccessApp(string[] settings, Action<WebApplication>? map, Action<IServiceCollection>? configureServices)
     {
         keys = new KeysHandler(Stub);
         string[] args = ["--environment", "Testing", "--urls", "http://127.0.0.1:0", $"--Storage:DatabasePath={Path.Combine(folder, "house-todo.db")}", .. settings];
@@ -35,6 +35,7 @@ internal sealed class AccessApp : IDisposable
         {
             services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));
             services.AddHttpClient(AccessAuthentication.KeysHttpClientName).ConfigurePrimaryHttpMessageHandler(() => keys);
+            configureServices?.Invoke(services);
         });
         map?.Invoke(app);
         client = new HttpClient(handler, disposeHandler: false);
@@ -58,9 +59,12 @@ internal sealed class AccessApp : IDisposable
     internal static Task<AccessApp> StartAsync(params string[] settings) => StartAsync(null, settings);
 
     /// <summary>Starts the app after <paramref name="map"/> has added test-only endpoints to it.</summary>
-    internal static async Task<AccessApp> StartAsync(Action<WebApplication>? map, params string[] settings)
+    internal static Task<AccessApp> StartAsync(Action<WebApplication>? map, params string[] settings) => StartWithServicesAsync(null, map, settings);
+
+    /// <summary>Starts the app with <paramref name="configureServices"/> run after the app's own registrations, so what it registers wins.</summary>
+    internal static async Task<AccessApp> StartWithServicesAsync(Action<IServiceCollection>? configureServices, Action<WebApplication>? map, params string[] settings)
     {
-        var access = new AccessApp(settings.Length == 0 ? Settings() : settings, map);
+        var access = new AccessApp(settings.Length == 0 ? Settings() : settings, map, configureServices);
         await access.app.StartAsync().ConfigureAwait(false);
         access.client.BaseAddress = new Uri(access.app.Urls.Single());
         return access;
@@ -83,6 +87,8 @@ internal sealed class AccessApp : IDisposable
             hasStart ? Now + (startsIn ?? TimeSpan.FromHours(-1)) : null,
             hasExpiry ? Now + (lifetime ?? TimeSpan.FromHours(1)) : null);
 
+    internal Task<HttpResponseMessage> SendAsync(HttpRequestMessage request) => client.SendAsync(request);
+
     internal async Task<HttpResponseMessage> SendAsync(string path, HttpMethod? method = null, params (string Name, string Value)[] headers)
     {
         using var request = new HttpRequestMessage(method ?? HttpMethod.Get, new Uri(path, UriKind.Relative));
@@ -91,6 +97,28 @@ internal sealed class AccessApp : IDisposable
             request.Headers.Add(name, value);
         }
 
+        return await client.SendAsync(request).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Loads the form's page with the sign-in token, reads the anti-forgery token from its markup and posts the fields with
+    /// both and the same sign-in header. The token defaults to the one <see cref="Token"/> gives. A page that doesn't
+    /// answer 200, or has no anti-forgery token, fails the calling test before any post. A redirect in the answer is not followed.
+    /// </summary>
+    internal async Task<HttpResponseMessage> SubmitFormAsync(string path, IEnumerable<KeyValuePair<string, string>> fields, string? token = null)
+    {
+        token ??= Token();
+        using var page = await SendWithTokenAsync(path, token).ConfigureAwait(false);
+        if (page.StatusCode != HttpStatusCode.OK)
+        {
+            Assert.Fail($"Loading {path} answered {(int)page.StatusCode}, not 200.");
+        }
+
+        var antiforgery = TestForms.TokenIn(await page.Content.ReadAsStringAsync().ConfigureAwait(false));
+
+        using var content = new FormUrlEncodedContent([.. fields, new KeyValuePair<string, string>(TestForms.TokenField, antiforgery)]);
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(path, UriKind.Relative)) { Content = content };
+        request.Headers.Add(AccessAuthentication.TokenHeader, token);
         return await client.SendAsync(request).ConfigureAwait(false);
     }
 

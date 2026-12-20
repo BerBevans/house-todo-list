@@ -46,6 +46,23 @@ public sealed class LocalSignInEndToEndTests
     }
 
     [Fact]
+    public async Task AFormPostedThroughTheStubIsAcceptedAfterTheClockMovesOn()
+    {
+        using var host = await SignInApp.StartWithHttpsKeysAsync(TestForms.Map, OwnerOnly);
+        var signedIn = await host.SignInAsync(Member);
+        using var page = await host.GetThroughTheStubAsync(TestForms.FormPath, signedIn);
+        var antiforgeryCookie = page.Headers.GetValues("Set-Cookie").Select(c => c.Split(';')[0]).Single(c => c.StartsWith(".AspNetCore.Antiforgery.", StringComparison.Ordinal));
+        var token = TestForms.TokenIn(await page.Content.ReadAsStringAsync());
+        host.Stub.Clock.Advance(TimeSpan.FromSeconds(10));
+
+        using var content = new FormUrlEncodedContent([new("Title", "Fix the gutter"), new(TestForms.TokenField, token)]);
+        using var response = await host.Stub.PostAsync(TestForms.FormPath, content, $"{signedIn}; {antiforgeryCookie}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("Fix the gutter", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task TheHealthCheckAnswersWithoutSigningIn()
     {
         using var host = await SignInApp.StartWithPlainKeysAsync();
