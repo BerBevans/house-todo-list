@@ -4,9 +4,9 @@ The tests gain three things: a helper that loads a page as a signed-in member, r
 
 ## Acceptance criteria
 
-The helpers and the fake are test code in `HouseTodoList.UnitTests`. The `sub` claim is a change to `StubIssuer.CreateToken` in `tests/HouseTodoList.TestIssuer`, and the local sign-in test needs a small addition to `SignInApp`. Nothing under `src/` changes. The scenarios below are the tests that prove them; scenarios 1 to 8 run against a small test-only form that a test maps through `AccessApp.StartAsync`.
+The helpers and the fake are test code in `HouseTodoList.UnitTests`. The `sub` claim is a change to `StubIssuer.CreateToken` in `tests/HouseTodoList.TestIssuer`, and the local sign-in test needs a small addition to `SignInApp`. Nothing under `src/` changes. The scenarios below are the tests that prove them; scenarios 1 to 8 and 16 run against a small test-only form that a test maps through the app's start method.
 
-The rule for the form helper: it loads the form's page with a GET carrying the sign-in header for the token it is given, reads the token from that page's markup, and posts the fields the test names, together with that token and the same sign-in header. It never makes a token of its own. If the loaded page has no token, it fails the calling test with a message that says the form has no anti-forgery token. It returns the post's response, which isn't followed if it is a redirect.
+The rule for the form helper: it loads the form's page with a GET carrying the sign-in header for the token it is given. If the page load doesn't answer 200, it fails the calling test before any post, with a message that gives the path and the status code. Otherwise it reads the token from that page's markup, and posts the fields the test names, together with that token and the same sign-in header. It never makes a token of its own. If the loaded page has no token, it fails the calling test with a message that says the form has no anti-forgery token. It returns the post's response, which isn't followed if it is a redirect.
 
 The rule for the test handlers: each test form's post handler checks the request with `IAntiforgery.IsRequestValidAsync` and answers `Results.BadRequest()` (400) when it returns false. It never uses `ValidateRequestAsync`, which throws and gives a 500 in a mapped endpoint.
 
@@ -21,14 +21,15 @@ The rule for the `sub` claim: when `StubIssuer.CreateToken` is given an email, t
 
 ### 2. The helper sends the token and sign-in header it was given
 
-- **Given** the form of scenario 1 and a valid token for `owner1@example.com`
+- **Given** the form of scenario 1 and a token that is valid for `owner1@example.com` but differs from the one `AccessApp.Token()` gives by default, for example one signed with a different `lifetime`
 - **When** a test submits the form with that token
-- **Then** both the page load and the post carry that token in the sign-in header, and the post carries the anti-forgery token read from the loaded page
+- **Then** both the page load and the post carry that given token in the sign-in header, and the post carries the anti-forgery token read from the loaded page
+- **And** this test fails if the helper uses its default token instead of the one it was given
 
 ### 3. A post without a token is refused
 
-- **Given** the form of scenario 1
-- **When** a test posts to its handler with the sign-in header but without the anti-forgery token
+- **Given** the form of scenario 1, and a test that has loaded `/test-form` first with the sign-in header, so the client holds the anti-forgery cookie the page set
+- **When** the test posts a form body with `Title` and no `__RequestVerificationToken`, with the same sign-in header
 - **Then** the framework's check refuses the post and the handler answers 400
 
 ### 4. A page whose form has no token fails the test
@@ -105,6 +106,12 @@ The rule for the `sub` claim: when `StubIssuer.CreateToken` is given an email, t
 - **Then** the post is accepted with status 200
 - **And** this test fails if the `sub` claim is taken out of the stub's tokens
 
+### 16. A form at a path the app doesn't have fails the test
+
+- **Given** the app is running and has no page at `/test-form-missing`
+- **When** a test submits the form at `/test-form-missing` with the helper
+- **Then** the helper fails with a message containing `/test-form-missing` and `404`, and it makes no post
+
 ## Out of scope
 
 - The jobs page, the add-job use case, `_ViewImports.cshtml` and every other file under `src/` (all #5).
@@ -127,6 +134,7 @@ The rule for the `sub` claim: when `StubIssuer.CreateToken` is given an email, t
 8. The `sub` claim is added on the `StubIssuer.CreateToken` path, so tokens made by `AccessApp.Token()` carry it too, and the stub's `TokenSigner` needs no change. *(Confirmed by the owner.)*
 9. `SignInApp` gets an optional action that maps test-only endpoints on the app, passed through its two start methods the way `AccessApp.StartAsync` takes `map`. The stub's own client keeps no cookies, so scenario 15 sends its cookies as one raw `Cookie` header. *(Confirmed by the owner.)*
 10. Every test form's handler, scenario 15's included, checks with `IAntiforgery.IsRequestValidAsync` and answers `Results.BadRequest()` when it returns false, because `ValidateRequestAsync` throws and gives a 500 in a mapped endpoint. The page in scenario 15 sets the anti-forgery cookie by calling `IAntiforgery.GetAndStoreTokens`. *(Confirmed by the owner.)*
+11. The page-load failure message is the path and the numeric status code, for example `/test-form-missing` and `404`; the rest of the wording is the implementer's choice. *(Confirmed by the owner.)*
 
 ## Open questions
 
@@ -134,17 +142,18 @@ None.
 
 ## Size
 
-About 165 changed lines: production 0 (logic and wiring), tests 85 (form helper and fake repository tests about 55, the `sub` tests and the local sign-in test about 30), test infrastructure 75 (the form helper about 30, the fake repository about 25, the `AccessApp` change about 10, the `SignInApp` change about 10), configuration and docs 5 (the `sub` claim and the method's summary in the test issuer).
+About 343 changed lines, within the 400 the owner approved for this issue: production 0 (logic and wiring), tests 140, test infrastructure 135, configuration and docs 5 (the `sub` claim and the method's summary in the test issuer). This is the built PR's 318 lines plus about 25 for this round: the page-load check in the helper (about 8), scenario 16's test (about 8), and the changes to the tests of scenarios 2 and 3 (about 9).
 
 ## Notes for the implementer
 
-- `tests/HouseTodoList.UnitTests/AccessApp.cs`: `StartAsync(params string[] settings)` and `StartAsync(Action<WebApplication>? map, params string[] settings)` are used by existing tests. Add an optional way to pass a services callback that `AccessApp`'s constructor runs inside the callback it already gives `Program.BuildApp`, after the clock and keys registrations. Watch for overload ambiguity with the existing `null` call. The handler (`AllowAutoRedirect = false`, cookie container) and the client stay as they are.
+- This round is a fix on the existing branch for #172. Make only these three changes and leave the rest of the PR as it is:
+  1. Scenario 2's test: give the helper a token valid for `owner1@example.com` that differs from `AccessApp.Token()`'s default (for example a different `lifetime`), and assert that the page load and the post carry that token. It must fail if the helper ignores its argument and uses the default.
+  2. Scenario 3's test: load `/test-form` first so the client holds the anti-forgery cookie, then post a form body with `Title` and no `__RequestVerificationToken`, with the same sign-in header, and expect 400.
+  3. The helper: when the page load doesn't answer 200 (a 401, 403, 404 or 500), fail before any post with a message giving the path and the status code, instead of reporting a missing token. Add scenario 16's test. Scenario 4 stays as it is.
+- `tests/HouseTodoList.UnitTests/AccessApp.cs`: the existing `StartAsync` overloads are used by existing tests and must keep working unchanged. The handler (`AllowAutoRedirect = false`, cookie container) and the client stay as they are.
 - The sign-in header name is `AccessAuthentication.TokenHeader`; `AccessApp.Token()` signs a token with the test key. `AccessApp.OwnerSettings` makes `owner1@example.com` a member. Never replace the authentication handler or skip authentication.
-- Test handlers call `IAntiforgery.IsRequestValidAsync(context)` and return `Results.BadRequest()` when it is false. Do not use `ValidateRequestAsync`: it throws, which gives a 500 in a mapped endpoint, not the 400 scenario 3 needs. This applies to scenario 15's handler too.
-- The real `JobRepository` lists with `Where(HouseId)`, `OrderBy(Created)`, `ThenBy(Id)` in its database query. The fake must give the same order, but `JobId` has no comparer, so sorting in memory with `ThenBy(j => j.Id)` throws when two jobs share a created time. Sort ties by `Id.Value`. Don't add a comparer to `JobId`: nothing under `src/` changes. (`TypedIdRules` applies to any parameter named `...Id`.)
-- The `sub` fix: `tests/HouseTodoList.TestIssuer/StubIssuer.cs` builds claims in `CreateToken`, where only `email` is added today. Add `sub` beside it when the email is not null, and update the method's summary to say that a null email gives no `email` and no `sub`. `tests/HouseTodoList.StubIssuer/TokenSigner.cs` calls `CreateToken` with a start of now and an expiry five minutes on, so it needs no change. Check existing tests that compare a token's claims exactly, and the architecture tests that use `HouseTodoList.TestIssuer`, still pass.
-- Scenario 15: `SignInApp` (`tests/HouseTodoList.UnitTests/SignInApp.cs`) builds the app with `Program.BuildApp(args, services => ...)` and its stub has `Stub.Clock`, a `LocalIssuerHost.TestClock` with `Advance`. The same clock is the app's `TimeProvider`. `SignInAsync` gives the stub's sign-in cookie, and `LocalIssuerHost.GetAsync(path, cookie)` and `PostAsync(path, content, cookie)` send a raw `Cookie` header without keeping cookies. `AppForwarder` drops only the stub's own email cookie and passes the rest, so the anti-forgery cookie reaches the app, but read the page's `Set-Cookie` header and send both cookies on the post. Map the test page before the app starts, since endpoints can't be added after. Confirm the test fails without `sub` by removing it temporarily; don't commit that.
-- The new `SignInApp` option must leave the existing start methods working unchanged, and the app there uses its Development settings, so a test page must not clash with a real route.
+- Test handlers call `IAntiforgery.IsRequestValidAsync(context)` and return `Results.BadRequest()` when it is false, never `ValidateRequestAsync`.
+- The fake sorts ties by `Id.Value`, not `ThenBy(j => j.Id)`, because `JobId` has no comparer and the latter throws on equal created times. Don't add a comparer to `JobId`: nothing under `src/` changes.
+- The `sub` claim in `tests/HouseTodoList.TestIssuer/StubIssuer.cs` and the `SignInApp` option stay as built. `TokenSigner` needs no change.
 - Test names are PascalCase sentences, no underscores, with blank lines between arrange, act and assert and no comments marking them. Use xUnit's `Assert` and hand-written fakes only; add no packages.
-- The membership gate runs before test-only endpoints, so the test form is reached only by a signed-in member. Test-only endpoints must stay out of production code.
-- `.github/` and the architecture tests are human-owned; nothing here should need them. `src/HouseTodoList.Web/Pages/_ViewImports.cshtml` is #5's. Earlier specs for the stub issuer are `docs/specs/127-*` to `docs/specs/147-*`.
+- `.github/` and the architecture tests are human-owned; nothing here should need them. Earlier specs for the stub issuer are `docs/specs/127-*` to `docs/specs/147-*`.
