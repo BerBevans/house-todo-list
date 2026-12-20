@@ -40,6 +40,10 @@ namespace HouseTodoList.Adapters.Migrations
                     b.Property<long>("Created")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("HouseId")
                         .HasColumnType("TEXT");
 

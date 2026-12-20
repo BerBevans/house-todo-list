@@ -8,6 +8,12 @@
     {
         <p class="error" role="alert">@Model.TitleMessage</p>
     }
+    <label for="Description">Description (optional)</label>
+    <textarea id="Description" name="Description" rows="3">@Model.Description</textarea>
+    @if (Model.DescriptionMessage is not null)
+    {
+        <p class="error" role="alert">@Model.DescriptionMessage</p>
+    }
     <button type="submit">Add job</button>
 </form>
 @if (Model.Jobs.Count == 0)
@@ -19,7 +25,13 @@ else
     <ul class="jobs">
         @foreach (var job in Model.Jobs)
         {
-            <li class="job-title">@job.Title</li>
+            <li>
+                <div class="job-title">@job.Title</div>
+                @if (job.Description is not null)
+                {
+                    <div class="job-description">@job.Description</div>
+                }
+            </li>
         }
     </ul>
 }

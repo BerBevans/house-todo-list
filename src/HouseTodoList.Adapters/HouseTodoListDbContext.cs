@@ -45,6 +45,7 @@ public sealed class HouseTodoListDbContext(DbContextOptions<HouseTodoListDbConte
             job.Property(j => j.HouseId).HasConversion(HouseIdConverter);
             job.HasOne<House>().WithMany().HasForeignKey(j => j.HouseId).IsRequired();
             job.Property(j => j.Title).IsRequired().HasMaxLength(Job.TitleMaxLength);
+            job.Property(j => j.Description).HasMaxLength(Job.DescriptionMaxLength);
             job.Property(j => j.Created).HasConversion(UtcTicksConverter);
         });
 

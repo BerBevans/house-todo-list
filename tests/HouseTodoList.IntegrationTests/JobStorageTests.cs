@@ -1,6 +1,9 @@
 using HouseTodoList.Adapters;
 using HouseTodoList.Core;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace HouseTodoList.IntegrationTests;
@@ -150,7 +153,55 @@ public sealed class JobStorageTests : IDisposable
             (await jobs.ListAsync(houseId).ConfigureAwait(false), (await db.Database.GetAppliedMigrationsAsync().ConfigureAwait(false)).Count())).ConfigureAwait(true);
 
         Assert.Equal([added], listed);
-        Assert.Equal(3, migrations);
+        Assert.Equal(4, migrations);
+    }
+
+    [Fact]
+    public async Task ADescriptionWithLineBreaksIsStoredWholeAndAJobWithoutOneStoresNull()
+    {
+        var description = "Line one\nLine two\n" + new string('é', Job.DescriptionMaxLength - 18);
+        var created = new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero);
+
+        var (listed, stored) = await RunAsync(async (db, jobs) =>
+        {
+            await jobs.AddAsync(new Job(JobId.New(), houseId, "with", created, description)).ConfigureAwait(false);
+            await jobs.AddAsync(new Job(JobId.New(), houseId, "without", created.AddHours(1))).ConfigureAwait(false);
+            return (
+                await jobs.ListAsync(houseId).ConfigureAwait(false),
+                await db.Database.SqlQueryRaw<string>("SELECT typeof(Description) AS Value FROM Jobs ORDER BY Created").ToListAsync().ConfigureAwait(false));
+        }).ConfigureAwait(true);
+
+        Assert.Equal(Job.DescriptionMaxLength, description.Length);
+        Assert.Equal([description, null], listed.Select(j => j.Description));
+        Assert.Equal(["text", "null"], stored);
+    }
+
+    [Fact]
+    public async Task AJobAddedBeforeTheDescriptionColumnIsListedWithNoDescription()
+    {
+        await provider.DisposeAsync().ConfigureAwait(true);
+        File.Delete(DatabasePath);
+        const string OldJobGuidText = "9B2D8C1A-7E64-4D0B-8F35-1A6C4E9D2B70";
+        const string HouseGuidText = "3F6C1B52-0A7D-4E8B-9C21-5D4E7A8B9C10";
+        var options = new DbContextOptionsBuilder<HouseTodoListDbContext>()
+            .UseSqlite(new SqliteConnectionStringBuilder { DataSource = DatabasePath, Pooling = false }.ToString()).Options;
+        using (var db = new HouseTodoListDbContext(options))
+        {
+            await db.GetService<IMigrator>().MigrateAsync("20261220071431_CreateJobs").ConfigureAwait(true);
+            await db.Database.ExecuteSqlRawAsync($"INSERT INTO Houses (Id, Name) VALUES ('{HouseGuidText}', 'Number 12')").ConfigureAwait(true);
+            await db.Database.ExecuteSqlRawAsync(
+                $"INSERT INTO Jobs (Id, HouseId, Title, Created) VALUES ('{OldJobGuidText}', '{HouseGuidText}', 'Old job', 1)").ConfigureAwait(true);
+        }
+
+        provider = Start();
+        var (listed, stored) = await RunAsync(async (db, jobs) =>
+            (await jobs.ListAsync(new HouseId(Guid.Parse(HouseGuidText))).ConfigureAwait(false),
+                await db.Database.SqlQueryRaw<string>("SELECT typeof(Description) AS Value FROM Jobs").ToListAsync().ConfigureAwait(false))).ConfigureAwait(true);
+
+        var job = Assert.Single(listed);
+        Assert.Equal("Old job", job.Title);
+        Assert.Null(job.Description);
+        Assert.Equal(["null"], stored);
     }
 
     [Fact]
