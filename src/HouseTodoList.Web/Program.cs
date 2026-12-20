@@ -1,5 +1,6 @@
 using HouseTodoList.Adapters;
 using HouseTodoList.Core;
+using Microsoft.AspNetCore.DataProtection;
 
 namespace HouseTodoList.Web;
 
@@ -13,6 +14,12 @@ internal static class Program
 
     /// <summary>The configuration section listing the house's members, each with an Email and a Role.</summary>
     internal const string MembersKey = "Members";
+
+    /// <summary>The folder, beside the database file, that holds the Data Protection keys.</summary>
+    internal const string KeysFolderName = "keys";
+
+    /// <summary>Fixed, so the keys don't depend on where the app is installed.</summary>
+    internal const string DataProtectionApplicationName = "HouseTodoList";
 
     /// <summary>The framework's key for the app's endpoint route builder, which UseRouting reads from the builder's properties.</summary>
     private const string GlobalEndpointRouteBuilderKey = "__GlobalEndpointRouteBuilder";
@@ -29,6 +36,8 @@ internal static class Program
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ApplicationName = typeof(Program).Assembly.GetName().Name });
         builder.Services.AddHealthChecks();
         builder.Services.AddStorage(builder.Configuration[StorageExtensions.DatabasePathKey]);
+        var keysFolder = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(builder.Configuration[StorageExtensions.DatabasePathKey]!))!, KeysFolderName);
+        builder.Services.AddDataProtection().SetApplicationName(DataProtectionApplicationName).PersistKeysToFileSystem(new DirectoryInfo(keysFolder));
         builder.Services.AddAccessAuthentication(builder.Configuration);
         builder.Services.AddScoped<HouseMembership>();
         builder.Services.AddRazorPages();
@@ -36,6 +45,7 @@ internal static class Program
 
         var app = builder.Build();
         app.Services.MigrateAndSeedStorage();
+        EnsureKeyRing(app, keysFolder);
         SeedMembers(app);
 
         app.UseRouting();
@@ -64,6 +74,24 @@ internal static class Program
         return branch.Build();
     }
 
+    /// <summary>
+    /// Makes the key ring exist by protecting a throwaway value, so an unusable keys folder fails now rather than
+    /// on the first form. The failure is logged with the folder's full path and thrown.
+    /// </summary>
+    private static void EnsureKeyRing(WebApplication app, string keysFolder)
+    {
+        try
+        {
+            app.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector(DataProtectionApplicationName).Protect("startup check");
+        }
+        catch (Exception ex)
+        {
+            var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(Program));
+            LogKeysFailed(logger, keysFolder, ex);
+            throw new InvalidOperationException($"The Data Protection keys folder {keysFolder} could not be used. The inner exception says why.", ex);
+        }
+    }
+
     /// <summary>Stores the members listed in configuration. A failure is logged and thrown, so the app does not start.</summary>
     private static void SeedMembers(WebApplication app)
     {
@@ -86,6 +114,11 @@ internal static class Program
             throw;
         }
     }
+
+    private static readonly Action<ILogger, string, Exception?> LogKeysFailed = LoggerMessage.Define<string>(
+        LogLevel.Critical,
+        new EventId(2, nameof(LogKeysFailed)),
+        "The Data Protection keys folder {KeysFolder} could not be used.");
 
     private static readonly Action<ILogger, string, Exception?> LogMembersFailed = LoggerMessage.Define<string>(
         LogLevel.Critical,

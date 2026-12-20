@@ -38,6 +38,7 @@ ScaffoldingReadMe.txt
 
 # SQLite database files created when running the app
 *.db
+keys/
 
 # dotenv environment variables file
 .env
