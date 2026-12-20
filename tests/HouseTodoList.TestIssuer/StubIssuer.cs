@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -41,8 +42,9 @@ public sealed class StubIssuer : IDisposable
     }
 
     /// <summary>
-    /// Signs a token. A null email gives a token with no email claim, as a service token has, and a null
-    /// start or expiry leaves that claim out.
+    /// Signs a token. An email gives an email claim and a subject claim derived from the email alone, so the
+    /// same email always has the same subject. A null email gives no email and no subject, as a service token
+    /// has, and a null start or expiry leaves that claim out.
     /// </summary>
     public string CreateToken(string issuer, string audience, string? email, DateTimeOffset? notBefore, DateTimeOffset? expires)
     {
@@ -50,6 +52,7 @@ public sealed class StubIssuer : IDisposable
         if (email is not null)
         {
             claims["email"] = email;
+            claims["sub"] = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(email)));
         }
 
         return new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(new SecurityTokenDescriptor
