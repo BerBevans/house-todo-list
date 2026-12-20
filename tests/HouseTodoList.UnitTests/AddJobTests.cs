@@ -15,7 +15,7 @@ public sealed class AddJobTests
         var result = await AddAsync("Fix the leaking tap");
 
         var stored = Assert.Single(await jobs.ListAsync(houseId));
-        Assert.Equal(AddJobProblem.None, result.Problem);
+        Assert.Empty(result.Problems);
         Assert.Equal(stored, result.Job);
         Assert.Equal(("Fix the leaking tap", houseId, Now), (stored.Title, stored.HouseId, stored.Created));
         Assert.NotEqual(default, stored.Id);
@@ -37,7 +37,7 @@ public sealed class AddJobTests
     {
         var result = await AddAsync(title);
 
-        Assert.Equal(AddJobProblem.TitleEmpty, result.Problem);
+        Assert.Equal([AddJobProblem.TitleEmpty], result.Problems);
         Assert.Null(result.Job);
         Assert.Empty(await jobs.ListAsync(houseId));
     }
@@ -47,7 +47,7 @@ public sealed class AddJobTests
     {
         var result = await AddAsync(new string('a', Job.TitleMaxLength + 1));
 
-        Assert.Equal(AddJobProblem.TitleTooLong, result.Problem);
+        Assert.Equal([AddJobProblem.TitleTooLong], result.Problems);
         Assert.Null(result.Job);
         Assert.Empty(await jobs.ListAsync(houseId));
     }
@@ -59,7 +59,7 @@ public sealed class AddJobTests
 
         var result = await AddAsync(title);
 
-        Assert.Equal(AddJobProblem.None, result.Problem);
+        Assert.Empty(result.Problems);
         Assert.Equal(title, Assert.Single(await jobs.ListAsync(houseId)).Title);
     }
 
@@ -70,12 +70,84 @@ public sealed class AddJobTests
 
         var result = await AddAsync($"  {title}  ");
 
-        Assert.Equal(AddJobProblem.None, result.Problem);
+        Assert.Empty(result.Problems);
         Assert.Equal(title, Assert.Single(await jobs.ListAsync(houseId)).Title);
     }
 
-    private Task<AddJobResult> AddAsync(string? title) =>
-        new AddJob(jobs, new FixedClock(Now)).AddAsync(houseId, title);
+    [Fact]
+    public async Task ADescriptionIsStoredWithTheJob()
+    {
+        await AddAsync("Fix the leaking tap", "Washer is worn. Check the stopcock too.");
+
+        Assert.Equal("Washer is worn. Check the stopcock too.", Assert.Single(await jobs.ListAsync(houseId)).Description);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  \r\n \n ")]
+    public async Task AMissingOrBlankDescriptionMeansNoDescription(string? description)
+    {
+        var result = await AddAsync("Fix the leaking tap", description);
+
+        Assert.Empty(result.Problems);
+        Assert.Null(Assert.Single(await jobs.ListAsync(houseId)).Description);
+    }
+
+    [Theory]
+    [InlineData("  Line one\r\nLine two  ", "Line one\nLine two")]
+    [InlineData("One\rTwo", "One\nTwo")]
+    [InlineData("One\r\n\r\nTwo\rThree\nFour", "One\n\nTwo\nThree\nFour")]
+    public async Task TheDescriptionIsTrimmedAndItsLineBreaksBecomeNewLines(string typed, string stored)
+    {
+        await AddAsync("Fix the leaking tap", typed);
+
+        Assert.Equal(stored, Assert.Single(await jobs.ListAsync(houseId)).Description);
+    }
+
+    [Fact]
+    public async Task ADescriptionOf2000CharactersIsAddedWhole()
+    {
+        var description = new string('d', Job.DescriptionMaxLength);
+
+        var result = await AddAsync("Fix the leaking tap", $"  {description}  ");
+
+        Assert.Empty(result.Problems);
+        Assert.Equal(description, Assert.Single(await jobs.ListAsync(houseId)).Description);
+    }
+
+    [Fact]
+    public async Task ADescriptionOf2001CharactersIsRefusedAndNothingIsStored()
+    {
+        var result = await AddAsync("Mend the fence", new string('d', Job.DescriptionMaxLength + 1));
+
+        Assert.Equal([AddJobProblem.DescriptionTooLong], result.Problems);
+        Assert.Null(result.Job);
+        Assert.Empty(await jobs.ListAsync(houseId));
+    }
+
+    [Fact]
+    public async Task ALineBreakFromABrowserCountsAsOneCharacter()
+    {
+        var description = new string('a', 1998) + "\r\n" + "b";
+
+        var result = await AddAsync("Fix the leaking tap", description);
+
+        Assert.Empty(result.Problems);
+        Assert.Equal(Job.DescriptionMaxLength, Assert.Single(await jobs.ListAsync(houseId)).Description?.Length);
+    }
+
+    [Fact]
+    public async Task AnEmptyTitleAndATooLongDescriptionAreBothReported()
+    {
+        var result = await AddAsync("", new string('d', Job.DescriptionMaxLength + 1));
+
+        Assert.Equal([AddJobProblem.TitleEmpty, AddJobProblem.DescriptionTooLong], result.Problems);
+        Assert.Empty(await jobs.ListAsync(houseId));
+    }
+
+    private Task<AddJobResult> AddAsync(string? title, string? description = null) =>
+        new AddJob(jobs, new FixedClock(Now)).AddAsync(houseId, title, description);
 
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider
     {

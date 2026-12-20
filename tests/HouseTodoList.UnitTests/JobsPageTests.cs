@@ -39,7 +39,7 @@ public sealed class JobsPageTests : IAsyncLifetime, IDisposable
 
         Assert.Equal(HttpStatusCode.Found, response.StatusCode);
         Assert.Equal("/", response.Headers.Location?.OriginalString);
-        Assert.Contains("<li class=\"job-title\">Fix the leaking tap</li>", page, StringComparison.Ordinal);
+        Assert.Contains("<div class=\"job-title\">Fix the leaking tap</div>", page, StringComparison.Ordinal);
         Assert.DoesNotContain("No jobs yet.", page, StringComparison.Ordinal);
     }
 
@@ -50,7 +50,7 @@ public sealed class JobsPageTests : IAsyncLifetime, IDisposable
 
         await Submit(title);
 
-        Assert.Contains($">{title}</li>", await Load(), StringComparison.Ordinal);
+        Assert.Contains($">{title}</div>", await Load(), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -149,9 +149,157 @@ public sealed class JobsPageTests : IAsyncLifetime, IDisposable
         var page = await Load();
 
         Assert.Contains("name=\"viewport\"", page, StringComparison.Ordinal);
-        Assert.Contains("form input { width: 100%; min-height: 44px;", page, StringComparison.Ordinal);
+        Assert.Contains("form input, form textarea { width: 100%; min-height: 44px;", page, StringComparison.Ordinal);
         Assert.Contains("form button { min-height: 44px;", page, StringComparison.Ordinal);
         Assert.Contains(".job-title { overflow-wrap: anywhere; }", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheDescriptionFieldIsATextAreaCoveredByTheFormsRulesAndTheDescriptionKeepsItsLineBreaksAndWrapsLongWords()
+    {
+        var page = await Load();
+
+        var field = Regex.Match(page, "<textarea[^>]*>");
+        var description = Regex.Match(page, @"\.job-description \{([^}]*)\}");
+        Assert.True(field.Success);
+        Assert.Contains("name=\"Description\"", field.Value, StringComparison.Ordinal);
+        Assert.Contains("<label for=\"Description\">Description (optional)</label>", page, StringComparison.Ordinal);
+        Assert.Matches(@"form label, form input, form textarea, form button \{[^}]*font-size: 1rem", page);
+        Assert.Matches(@"form input, form textarea \{[^}]*width: 100%; min-height: 44px", page);
+        Assert.True(description.Success);
+        Assert.Contains("white-space: pre-line", description.Groups[1].Value, StringComparison.Ordinal);
+        Assert.Contains("overflow-wrap: anywhere", description.Groups[1].Value, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AJobAddedWithADescriptionShowsItUnderItsTitle()
+    {
+        using var response = await Submit("Fix the leaking tap", "Washer is worn. Check the stopcock too.");
+        var page = await Load();
+
+        Assert.Equal(HttpStatusCode.Found, response.StatusCode);
+        Assert.Equal("/", response.Headers.Location?.OriginalString);
+        Assert.Contains(
+            "<div class=\"job-title\">Fix the leaking tap</div>\n                    <div class=\"job-description\">Washer is worn. Check the stopcock too.</div>",
+            page.ReplaceLineEndings("\n"),
+            StringComparison.Ordinal);
+        Assert.Equal("Washer is worn. Check the stopcock too.", Assert.Single(await jobs.ListAsync(houseId)).Description);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  \r\n  ")]
+    public async Task AJobAddedWithABlankDescriptionHasNoneAndShowsOnlyItsTitle(string typed)
+    {
+        await Submit("Fix the leaking tap", typed);
+
+        var page = await Load();
+
+        Assert.Null(Assert.Single(await jobs.ListAsync(houseId)).Description);
+        Assert.Contains("<div class=\"job-title\">Fix the leaking tap</div>", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("job-description\"", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ADescriptionIsTrimmedAndItsLineBreaksAreKeptAndShownOnSeparateLines()
+    {
+        await Submit("Fix the leaking tap", "  Line one\r\nLine two  ");
+
+        var page = await Load();
+
+        Assert.Equal("Line one\nLine two", Assert.Single(await jobs.ListAsync(houseId)).Description);
+        Assert.Contains("<div class=\"job-description\">Line one&#xA;Line two</div>", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ADescriptionOf2000CharactersIsAddedAndShownWhole()
+    {
+        var description = new string('d', Job.DescriptionMaxLength);
+
+        using var response = await Submit("Fix the leaking tap", description);
+
+        Assert.Equal(HttpStatusCode.Found, response.StatusCode);
+        Assert.Contains($">{description}</div>", await Load(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ADescriptionThatIsTooLongShowsTheMessageBesideItsFieldKeepsBothFieldsAndStillListsTheJobs()
+    {
+        var typed = new string('d', Job.DescriptionMaxLength + 1);
+        await jobs.AddAsync(new Job(JobId.New(), houseId, "Fix the leaking tap", AccessApp.Now));
+
+        using var response = await Submit("Mend the fence", typed);
+        var page = await response.Content.ReadAsStringAsync();
+
+        var field = page.IndexOf("name=\"Description\"", StringComparison.Ordinal);
+        var message = page.IndexOf("The description must be 2,000 characters or fewer.", StringComparison.Ordinal);
+        var button = page.IndexOf("Add job", StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(field >= 0);
+        Assert.True(field < message);
+        Assert.True(message < button);
+        Assert.Contains($">{typed}</textarea>", page, StringComparison.Ordinal);
+        Assert.Contains("value=\"Mend the fence\"", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("Enter a title.", page, StringComparison.Ordinal);
+        Assert.Contains("Fix the leaking tap", page, StringComparison.Ordinal);
+        Assert.Single(await jobs.ListAsync(houseId));
+    }
+
+    [Fact]
+    public async Task ARefusedTitleKeepsTheDescription()
+    {
+        using var response = await Submit("", "Needs doing soon");
+        var page = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("Enter a title.", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("The description must be", page, StringComparison.Ordinal);
+        Assert.Contains(">Needs doing soon</textarea>", page, StringComparison.Ordinal);
+        Assert.Empty(await jobs.ListAsync(houseId));
+    }
+
+    [Fact]
+    public async Task ARefusedTitleAndARefusedDescriptionShowTheirMessagesBesideTheirOwnFields()
+    {
+        var typed = new string('d', Job.DescriptionMaxLength + 1);
+
+        using var response = await Submit("", typed);
+        var page = await response.Content.ReadAsStringAsync();
+
+        var title = page.IndexOf("name=\"Title\"", StringComparison.Ordinal);
+        var titleMessage = page.IndexOf("Enter a title.", StringComparison.Ordinal);
+        var description = page.IndexOf("name=\"Description\"", StringComparison.Ordinal);
+        var descriptionMessage = page.IndexOf("The description must be 2,000 characters or fewer.", StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(title < titleMessage);
+        Assert.True(titleMessage < description);
+        Assert.True(description < descriptionMessage);
+        Assert.Contains($">{typed}</textarea>", page, StringComparison.Ordinal);
+        Assert.Contains("value=\"\"", page, StringComparison.Ordinal);
+        Assert.Empty(await jobs.ListAsync(houseId));
+    }
+
+    [Fact]
+    public async Task MarkupInADescriptionIsShownAsText()
+    {
+        await Submit("Fix the leaking tap", "<i>Soon</i>");
+
+        var page = await Load();
+
+        Assert.Contains("&lt;i&gt;Soon&lt;/i&gt;", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("<i>Soon</i>", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AnotherHousesDescriptionIsNotShown()
+    {
+        await jobs.AddAsync(new Job(JobId.New(), HouseId.New(), "Neighbours job", AccessApp.Now, "Neighbours secret"));
+        await jobs.AddAsync(new Job(JobId.New(), houseId, "Our job", AccessApp.Now, "Our note"));
+
+        var page = await Load();
+
+        Assert.Contains("Our note", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("Neighbours", page, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -159,7 +307,7 @@ public sealed class JobsPageTests : IAsyncLifetime, IDisposable
     {
         var page = await Load();
 
-        var rule = Regex.Match(page, @"form label, form input, form button \{([^}]*)\}");
+        var rule = Regex.Match(page, @"form label, form input, form textarea, form button \{([^}]*)\}");
 
         Assert.True(rule.Success);
         Assert.Contains("font-size: 1rem", rule.Groups[1].Value, StringComparison.Ordinal);
@@ -245,7 +393,8 @@ public sealed class JobsPageTests : IAsyncLifetime, IDisposable
         Assert.Equal("With token", Assert.Single(await jobs.ListAsync(houseId)).Title);
     }
 
-    private Task<HttpResponseMessage> Submit(string title) => app.SubmitFormAsync("/", [new KeyValuePair<string, string>("Title", title)]);
+    private Task<HttpResponseMessage> Submit(string title, string description = "") =>
+        app.SubmitFormAsync("/", [new KeyValuePair<string, string>("Title", title), new KeyValuePair<string, string>("Description", description)]);
 
     private async Task<string> Load(string? token = null)
     {

@@ -1,8 +1,11 @@
 namespace HouseTodoList.Core;
 
-/// <summary>A job in one house's list.</summary>
-public sealed record Job(JobId Id, HouseId HouseId, string Title, DateTimeOffset Created)
+/// <summary>A job in one house's list. The description is optional free text with <c>\n</c> line breaks, or null.</summary>
+public sealed record Job(JobId Id, HouseId HouseId, string Title, DateTimeOffset Created, string? Description = null)
 {
     /// <summary>The longest a job's title may be.</summary>
     public const int TitleMaxLength = 200;
+
+    /// <summary>The longest a job's description may be.</summary>
+    public const int DescriptionMaxLength = 2000;
 }

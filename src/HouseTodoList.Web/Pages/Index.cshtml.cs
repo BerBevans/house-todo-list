@@ -10,17 +10,26 @@ internal sealed class IndexModel(HouseMembership membership, IJobRepository jobs
 {
     internal const string EmptyTitleMessage = "Enter a title.";
     internal const string LongTitleMessage = "The title must be 200 characters or fewer.";
+    internal const string LongDescriptionMessage = "The description must be 2,000 characters or fewer.";
 
     /// <summary>What the member typed in "Title", kept as typed when the add is refused.</summary>
     [BindProperty]
     [DisplayFormat(ConvertEmptyStringToNull = false)]
     public string? Title { get; set; }
 
+    /// <summary>What the member typed in "Description (optional)", kept as typed when the add is refused.</summary>
+    [BindProperty]
+    [DisplayFormat(ConvertEmptyStringToNull = false)]
+    public string? Description { get; set; }
+
     /// <summary>The member's house's jobs, oldest first.</summary>
     public IReadOnlyList<Job> Jobs { get; private set; } = [];
 
-    /// <summary>Why the last add was refused, or null.</summary>
+    /// <summary>Why the last add was refused because of the title, or null.</summary>
     public string? TitleMessage { get; private set; }
+
+    /// <summary>Why the last add was refused because of the description, or null.</summary>
+    public string? DescriptionMessage { get; private set; }
 
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
@@ -31,13 +40,22 @@ internal sealed class IndexModel(HouseMembership membership, IJobRepository jobs
     public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
     {
         var houseId = await HouseOfMemberAsync(cancellationToken).ConfigureAwait(false);
-        var result = await addJob.AddAsync(houseId, Title, cancellationToken).ConfigureAwait(false);
-        if (result.Problem == AddJobProblem.None)
+        var result = await addJob.AddAsync(houseId, Title, Description, cancellationToken).ConfigureAwait(false);
+        if (result.Problems.Count == 0)
         {
             return RedirectToPage();
         }
 
-        TitleMessage = result.Problem == AddJobProblem.TitleEmpty ? EmptyTitleMessage : LongTitleMessage;
+        if (result.Problems.Contains(AddJobProblem.TitleEmpty))
+        {
+            TitleMessage = EmptyTitleMessage;
+        }
+        else if (result.Problems.Contains(AddJobProblem.TitleTooLong))
+        {
+            TitleMessage = LongTitleMessage;
+        }
+
+        DescriptionMessage = result.Problems.Contains(AddJobProblem.DescriptionTooLong) ? LongDescriptionMessage : null;
         Jobs = await jobs.ListAsync(houseId, cancellationToken).ConfigureAwait(false);
         return Page();
     }
