@@ -15,4 +15,26 @@ public sealed class IdTests
     {
         Assert.NotEqual(MemberId.New(), MemberId.New());
     }
+
+    [Fact]
+    public void TwoNewJobIdsAreNeverEqual()
+    {
+        Assert.NotEqual(JobId.New(), JobId.New());
+    }
+
+    [Fact]
+    public void AJobHoldsWhatItWasCreatedWith()
+    {
+        var id = JobId.New();
+        var houseId = HouseId.New();
+        var created = new DateTimeOffset(2026, 12, 6, 15, 49, 9, TimeSpan.Zero);
+
+        var job = new Job(id, houseId, "Fix the gutter", created);
+
+        Assert.Equal(id, job.Id);
+        Assert.Equal(houseId, job.HouseId);
+        Assert.Equal("Fix the gutter", job.Title);
+        Assert.Equal(created, job.Created);
+        Assert.Equal(200, Job.TitleMaxLength);
+    }
 }

@@ -1,0 +1,235 @@
+using HouseTodoList.Adapters;
+using HouseTodoList.Core;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace HouseTodoList.IntegrationTests;
+
+public sealed class JobStorageTests : IDisposable
+{
+    private readonly string folder = Directory.CreateTempSubdirectory("house-todo-list-").FullName;
+    private ServiceProvider provider;
+    private readonly HouseId houseId;
+
+    public JobStorageTests()
+    {
+        provider = Start();
+        using var scope = provider.CreateScope();
+        houseId = scope.ServiceProvider.GetRequiredService<HouseTodoListDbContext>().Houses.Single().Id;
+    }
+
+    private string DatabasePath => Path.Combine(folder, "house-todo.db");
+
+    public void Dispose()
+    {
+        provider.Dispose();
+        Directory.Delete(folder, recursive: true);
+    }
+
+    [Fact]
+    public async Task AJobIsReadBackAsItWasAddedToTheTick()
+    {
+        var added = new Job(JobId.New(), houseId, "Fix the gutter", new DateTimeOffset(2026, 12, 6, 15, 49, 9, TimeSpan.Zero).AddTicks(1234567));
+
+        var listed = await RunAsync(async (_, jobs) =>
+        {
+            await jobs.AddAsync(added).ConfigureAwait(false);
+            return await jobs.ListAsync(houseId).ConfigureAwait(false);
+        }).ConfigureAwait(true);
+
+        var job = Assert.Single(listed);
+        Assert.Equal(added.Id, job.Id);
+        Assert.Equal(houseId, job.HouseId);
+        Assert.Equal("Fix the gutter", job.Title);
+        Assert.Equal(added.Created.UtcTicks, job.Created.UtcTicks);
+        Assert.Equal(TimeSpan.Zero, job.Created.Offset);
+        Assert.Equal(1234567, job.Created.Ticks % 10_000_000);
+    }
+
+    [Fact]
+    public async Task JobsAreListedOldestFirst()
+    {
+        var listed = await AddAndListAsync(
+            At(new DateTimeOffset(2026, 12, 3, 0, 0, 0, TimeSpan.Zero), "third"),
+            At(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero), "first"),
+            At(new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.Zero), "second")).ConfigureAwait(true);
+
+        Assert.Equal(["first", "second", "third"], listed.Select(j => j.Title));
+    }
+
+    [Fact]
+    public async Task CreatedTimesThatDifferByLessThanASecondKeepTheirOrder()
+    {
+        var start = new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero);
+
+        var listed = await AddAndListAsync(At(start.AddTicks(2), "later"), At(start.AddTicks(1), "earlier")).ConfigureAwait(true);
+
+        Assert.Equal(["earlier", "later"], listed.Select(j => j.Title));
+    }
+
+    [Fact]
+    public async Task JobsCreatedAtTheSameTimeAreListedByIdOnEveryLoad()
+    {
+        var created = new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero);
+        var low = new Job(new JobId(Guid.Parse("11111111-1111-1111-1111-111111111111")), houseId, "low", created);
+        var middle = new Job(new JobId(Guid.Parse("44444444-4444-4444-4444-444444444444")), houseId, "middle", created);
+        var high = new Job(new JobId(Guid.Parse("77777777-7777-7777-7777-777777777777")), houseId, "high", created);
+
+        var (first, second) = await RunAsync(async (_, jobs) =>
+        {
+            await jobs.AddAsync(middle).ConfigureAwait(false);
+            await jobs.AddAsync(high).ConfigureAwait(false);
+            await jobs.AddAsync(low).ConfigureAwait(false);
+            return (await jobs.ListAsync(houseId).ConfigureAwait(false), await jobs.ListAsync(houseId).ConfigureAwait(false));
+        }).ConfigureAwait(true);
+
+        Assert.Equal(["low", "middle", "high"], first.Select(j => j.Title));
+        Assert.Equal(["low", "middle", "high"], second.Select(j => j.Title));
+    }
+
+    [Fact]
+    public async Task CreatedTimesAreOrderedByTheInstantWhateverTheirOffset()
+    {
+        var listed = await AddAndListAsync(
+            At(new DateTimeOffset(2026, 12, 1, 10, 30, 0, TimeSpan.Zero), "second"),
+            At(new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.FromHours(2)), "first")).ConfigureAwait(true);
+
+        Assert.Equal(["first", "second"], listed.Select(j => j.Title));
+        Assert.Equal(new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero), listed[0].Created);
+    }
+
+    [Fact]
+    public async Task AHouseSeesOnlyItsOwnJobs()
+    {
+        var otherHouse = HouseId.New();
+        var created = new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero);
+
+        var (own, other) = await RunAsync(async (db, jobs) =>
+        {
+            db.Houses.Add(new House(otherHouse, "Next door"));
+            await db.SaveChangesAsync().ConfigureAwait(false);
+            await jobs.AddAsync(new Job(JobId.New(), houseId, "own one", created)).ConfigureAwait(false);
+            await jobs.AddAsync(new Job(JobId.New(), houseId, "own two", created.AddHours(1))).ConfigureAwait(false);
+            await jobs.AddAsync(new Job(JobId.New(), otherHouse, "theirs", created)).ConfigureAwait(false);
+            return (await jobs.ListAsync(houseId).ConfigureAwait(false), await jobs.ListAsync(otherHouse).ConfigureAwait(false));
+        }).ConfigureAwait(true);
+
+        Assert.Equal(["own one", "own two"], own.Select(j => j.Title));
+        Assert.Equal(["theirs"], other.Select(j => j.Title));
+    }
+
+    [Fact]
+    public async Task AHouseWithNoJobsHasAnEmptyListWhileAnotherHouseHasJobs()
+    {
+        var emptyHouse = HouseId.New();
+
+        var listed = await RunAsync(async (db, jobs) =>
+        {
+            db.Houses.Add(new House(emptyHouse, "Empty"));
+            await db.SaveChangesAsync().ConfigureAwait(false);
+            await jobs.AddAsync(new Job(JobId.New(), houseId, "busy", DateTimeOffset.UnixEpoch)).ConfigureAwait(false);
+            return await jobs.ListAsync(emptyHouse).ConfigureAwait(false);
+        }).ConfigureAwait(true);
+
+        Assert.Empty(listed);
+    }
+
+    [Fact]
+    public async Task AJobSurvivesARestartWithoutReapplyingMigrations()
+    {
+        var added = new Job(JobId.New(), houseId, "Fix the gutter", new DateTimeOffset(2026, 12, 6, 15, 49, 9, TimeSpan.Zero).AddTicks(1234567));
+        await RunAsync(async (_, jobs) =>
+        {
+            await jobs.AddAsync(added).ConfigureAwait(false);
+            return 0;
+        }).ConfigureAwait(true);
+        await provider.DisposeAsync().ConfigureAwait(true);
+
+        provider = Start();
+        var (listed, migrations) = await RunAsync(async (db, jobs) =>
+            (await jobs.ListAsync(houseId).ConfigureAwait(false), (await db.Database.GetAppliedMigrationsAsync().ConfigureAwait(false)).Count())).ConfigureAwait(true);
+
+        Assert.Equal([added], listed);
+        Assert.Equal(3, migrations);
+    }
+
+    [Fact]
+    public async Task ATitleOfTheLongestLengthIsStoredWhole()
+    {
+        var title = string.Concat(Enumerable.Repeat("aé日b", Job.TitleMaxLength / 4));
+
+        var listed = await AddAndListAsync(At(DateTimeOffset.UnixEpoch, title)).ConfigureAwait(true);
+
+        Assert.Equal(Job.TitleMaxLength, title.Length);
+        Assert.Equal(title, Assert.Single(listed).Title);
+    }
+
+    [Fact]
+    public async Task AJobForAHouseThatDoesNotExistCannotBeStored()
+    {
+        var missing = HouseId.New();
+
+        var (listed, count) = await RunAsync(async (db, jobs) =>
+        {
+            await Assert.ThrowsAsync<DbUpdateException>(
+                () => jobs.AddAsync(new Job(JobId.New(), missing, "Fix the gutter", DateTimeOffset.UnixEpoch))).ConfigureAwait(false);
+            return (await jobs.ListAsync(missing).ConfigureAwait(false), await db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM Jobs").SingleAsync().ConfigureAwait(false));
+        }).ConfigureAwait(true);
+
+        Assert.Empty(listed);
+        Assert.Equal(0, count);
+    }
+
+    [Fact]
+    public async Task JobIdsAreStoredAsUpperCaseGuidTextAndCreatedTimesAsOrderedIntegers()
+    {
+        const string JobGuidText = "9B2D8C1A-7E64-4D0B-8F35-1A6C4E9D2B70";
+        var earlier = new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero);
+        var later = new DateTimeOffset(2026, 12, 1, 13, 0, 0, TimeSpan.FromHours(2));
+
+        var (ids, houses, types, created) = await RunAsync(async (db, jobs) =>
+        {
+            await jobs.AddAsync(new Job(new JobId(Guid.Parse(JobGuidText)), houseId, "Fix the gutter", later)).ConfigureAwait(false);
+            await jobs.AddAsync(new Job(JobId.New(), houseId, "Mow the lawn", earlier)).ConfigureAwait(false);
+            return (
+                await db.Database.SqlQueryRaw<string>("SELECT Id AS Value FROM Jobs WHERE Title = 'Fix the gutter'").ToListAsync().ConfigureAwait(false),
+                await db.Database.SqlQueryRaw<string>("SELECT HouseId AS Value FROM Jobs WHERE Title = 'Fix the gutter'").ToListAsync().ConfigureAwait(false),
+                await db.Database.SqlQueryRaw<string>("SELECT typeof(Created) AS Value FROM Jobs ORDER BY Title").ToListAsync().ConfigureAwait(false),
+                await db.Database.SqlQueryRaw<long>("SELECT Created AS Value FROM Jobs ORDER BY Created").ToListAsync().ConfigureAwait(false));
+        }).ConfigureAwait(true);
+
+        Assert.Equal([JobGuidText], ids);
+        Assert.Equal([houseId.Value.ToString("D").ToUpperInvariant()], houses);
+        Assert.Equal(["integer", "integer"], types);
+        Assert.Equal([earlier.UtcTicks, later.UtcTicks], created);
+    }
+
+    private Job At(DateTimeOffset created, string title) => new(JobId.New(), houseId, title, created);
+
+    private Task<IReadOnlyList<Job>> AddAndListAsync(params Job[] toAdd) =>
+        RunAsync(async (_, jobs) =>
+        {
+            foreach (var job in toAdd)
+            {
+                await jobs.AddAsync(job).ConfigureAwait(false);
+            }
+
+            return await jobs.ListAsync(houseId).ConfigureAwait(false);
+        });
+
+    private ServiceProvider Start()
+    {
+        var services = new ServiceCollection().AddLogging();
+        services.AddStorage(DatabasePath);
+        var started = services.BuildServiceProvider();
+        started.MigrateAndSeedStorage();
+        return started;
+    }
+
+    private async Task<T> RunAsync<T>(Func<HouseTodoListDbContext, IJobRepository, Task<T>> action)
+    {
+        using var scope = provider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<HouseTodoListDbContext>();
+        return await action(db, scope.ServiceProvider.GetRequiredService<IJobRepository>()).ConfigureAwait(false);
+    }
+}

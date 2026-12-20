@@ -26,7 +26,9 @@ public sealed class StorageTests : IDisposable
         var house = Assert.Single(await ReadHousesAsync(provider).ConfigureAwait(true));
         Assert.NotEqual(new HouseId(Guid.Empty), house.Id);
         Assert.Equal("Our house", house.Name);
-        Assert.Equal(["20261206154909_CreateHouses", "20261206173803_CreateMembers"], await AppliedMigrationsAsync(provider).ConfigureAwait(true));
+        Assert.Equal(
+            ["20261206154909_CreateHouses", "20261206173803_CreateMembers", "20261220071431_CreateJobs"],
+            await AppliedMigrationsAsync(provider).ConfigureAwait(true));
     }
 
     [Fact]
@@ -38,7 +40,7 @@ public sealed class StorageTests : IDisposable
         using var second = Start(DatabasePath);
 
         Assert.Equal(original, Assert.Single(await ReadHousesAsync(second).ConfigureAwait(true)));
-        Assert.Equal(2, (await AppliedMigrationsAsync(second).ConfigureAwait(true)).Count);
+        Assert.Equal(3, (await AppliedMigrationsAsync(second).ConfigureAwait(true)).Count);
     }
 
     [Fact]
@@ -106,6 +108,7 @@ public sealed class StorageTests : IDisposable
 
         Assert.Empty(await db.Database.GetAppliedMigrationsAsync().ConfigureAwait(true));
         await Assert.ThrowsAsync<SqliteException>(() => db.Houses.AnyAsync()).ConfigureAwait(true);
+        await Assert.ThrowsAsync<SqliteException>(() => db.Jobs.AnyAsync()).ConfigureAwait(true);
 
         await migrator.MigrateAsync().ConfigureAwait(true);
 
