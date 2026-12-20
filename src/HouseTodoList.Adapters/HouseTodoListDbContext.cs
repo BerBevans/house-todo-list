@@ -20,15 +20,33 @@ public sealed class HouseTodoListDbContext(DbContextOptions<HouseTodoListDbConte
 
     private static readonly ValueConverter<MemberId, Guid> MemberIdConverter = new(id => id.Value, value => new MemberId(value));
 
+    private static readonly ValueConverter<JobId, Guid> JobIdConverter = new(id => id.Value, value => new JobId(value));
+
+    private static readonly ValueConverter<DateTimeOffset, long> UtcTicksConverter = new(time => time.UtcTicks, ticks => new DateTimeOffset(ticks, TimeSpan.Zero));
+
     /// <summary>The houses; one row for now.</summary>
     public DbSet<House> Houses => Set<House>();
 
     /// <summary>The members of every house.</summary>
     public DbSet<Member> Members => Set<Member>();
 
+    /// <summary>The jobs of every house.</summary>
+    public DbSet<Job> Jobs => Set<Job>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
+
+        modelBuilder.Entity<Job>(job =>
+        {
+            job.ToTable("Jobs");
+            job.HasKey(j => j.Id);
+            job.Property(j => j.Id).HasConversion(JobIdConverter);
+            job.Property(j => j.HouseId).HasConversion(HouseIdConverter);
+            job.HasOne<House>().WithMany().HasForeignKey(j => j.HouseId).IsRequired();
+            job.Property(j => j.Title).IsRequired().HasMaxLength(Job.TitleMaxLength);
+            job.Property(j => j.Created).HasConversion(UtcTicksConverter);
+        });
 
         modelBuilder.Entity<House>(house =>
         {

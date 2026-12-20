@@ -28,6 +28,7 @@ public static class StorageExtensions
         services.AddDbContext<HouseTodoListDbContext>(options => options.UseSqlite(connectionString));
         services.AddScoped<IHouseRepository, HouseRepository>();
         services.AddScoped<IMemberRepository, MemberRepository>();
+        services.AddScoped<IJobRepository, JobRepository>();
         return services;
     }
 
