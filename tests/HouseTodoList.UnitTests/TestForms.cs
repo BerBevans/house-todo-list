@@ -21,9 +21,10 @@ internal static partial class TestForms
     private static partial Regex TokenInput();
 
     /// <summary>
-    /// Maps the three forms. Each page sets the anti-forgery cookie as the framework does, except the one without a token.
+    /// Maps the three forms, and a page that answers 404 with a post handler of its own. Each form's page sets the anti-forgery
+    /// cookie as the framework does, except the one without a token.
     /// Each post handler answers 400 when <see cref="IAntiforgery.IsRequestValidAsync"/> says no, because ValidateRequestAsync throws.
-    /// A request is logged as its method, then the sign-in header it carried, then the anti-forgery token it showed or posted.
+    /// A request is logged as its method, its path, the sign-in header it carried and the anti-forgery token it showed or posted, if any.
     /// </summary>
     internal static void Map(IEndpointRouteBuilder app, List<string>? log)
     {
@@ -42,7 +43,7 @@ internal static partial class TestForms
         app.MapPost(RedirectingFormPath, (HttpContext context, IAntiforgery antiforgery) => Post(context, antiforgery, log, redirect: true));
     }
 
-    /// <summary>Maps the three forms without logging requests.</summary>
+    /// <summary>Maps the same pages without logging requests.</summary>
     internal static void Map(IEndpointRouteBuilder app) => Map(app, null);
 
     /// <summary>The anti-forgery token in the form's hidden input. A page with none fails the calling test.</summary>

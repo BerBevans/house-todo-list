@@ -60,7 +60,7 @@ public sealed class FormHelperTests
     }
 
     [Fact]
-    public async Task AFormAtAPathTheAppDoesNotHaveFailsTheTestAndMakesNoPost()
+    public async Task AFormWhosePageAnswers404FailsTheTestAndMakesNoPost()
     {
         var log = new List<string>();
         using var app = await AccessApp.StartAsync(web => TestForms.Map(web, log), [.. AccessApp.Settings(), .. AccessApp.OwnerSettings]);
