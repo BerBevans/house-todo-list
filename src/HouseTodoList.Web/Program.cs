@@ -40,6 +40,7 @@ internal static class Program
         builder.Services.AddDataProtection().SetApplicationName(DataProtectionApplicationName).PersistKeysToFileSystem(new DirectoryInfo(keysFolder));
         builder.Services.AddAccessAuthentication(builder.Configuration);
         builder.Services.AddScoped<HouseMembership>();
+        builder.Services.AddScoped<AddJob>();
         builder.Services.AddRazorPages();
         configureServices?.Invoke(builder.Services);
 
