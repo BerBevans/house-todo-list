@@ -1,0 +1,34 @@
+# Adds each finished factory run to its issue's trace in Grafana: the run, and each job that ran. It is
+# separate from the workflows it watches, so it can't fail or delay them. It holds a secret, so never add
+# a step that checks out or runs a PR's code. A run can be sent again by hand, by its ID.
+name: Trace
+
+on:
+  workflow_run:
+    workflows: [Spec, Implement, Build, PR checks, Review, Fix, Deploy]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run-id:
+        description: A finished run to send again.
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  pull-requests: read
+
+jobs:
+  trace:
+    name: Trace
+    # A skipped run did nothing: every label on an issue makes one.
+    if: github.event.workflow_run.conclusion != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: BerBevans/harness-poc/actions/trace-run@v0.28.0
+        with:
+          run-id: ${{ github.event.workflow_run.id || inputs.run-id }}
+          run-attempt: ${{ github.event.workflow_run.run_attempt }}
+          otel-endpoint: ${{ vars.GRAFANA_OTLP_ENDPOINT }}
+          otel-headers: ${{ secrets.GRAFANA_TRACE_HEADERS }}
