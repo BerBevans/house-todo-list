@@ -33,7 +33,7 @@ public static class JobText
     }
 }
 
-/// <summary>The outcome of checking a job's title and description.</summary>
+/// <summary>The outcome of checking a job's title and description. The text is fit to store only when there are no problems.</summary>
 /// <param name="Problems">At most one title problem, then at most one description problem.</param>
 /// <param name="Title">The trimmed title.</param>
 /// <param name="Description">The description with <c>\n</c> line breaks, trimmed, or null when empty.</param>
