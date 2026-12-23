@@ -8,10 +8,6 @@ namespace HouseTodoList.Web.Pages;
 /// <summary>The home page: the house's jobs, and a form that adds one.</summary>
 internal sealed class IndexModel(HouseMembership membership, IJobRepository jobs, AddJob addJob) : PageModel
 {
-    internal const string EmptyTitleMessage = "Enter a title.";
-    internal const string LongTitleMessage = "The title must be 200 characters or fewer.";
-    internal const string LongDescriptionMessage = "The description must be 2,000 characters or fewer.";
-
     /// <summary>What the member typed in "Title", kept as typed when the add is refused.</summary>
     [BindProperty]
     [DisplayFormat(ConvertEmptyStringToNull = false)]
@@ -46,16 +42,8 @@ internal sealed class IndexModel(HouseMembership membership, IJobRepository jobs
             return RedirectToPage();
         }
 
-        if (result.Problems.Contains(AddJobProblem.TitleEmpty))
-        {
-            TitleMessage = EmptyTitleMessage;
-        }
-        else if (result.Problems.Contains(AddJobProblem.TitleTooLong))
-        {
-            TitleMessage = LongTitleMessage;
-        }
-
-        DescriptionMessage = result.Problems.Contains(AddJobProblem.DescriptionTooLong) ? LongDescriptionMessage : null;
+        TitleMessage = JobMessages.ForTitle(result.Problems);
+        DescriptionMessage = JobMessages.ForDescription(result.Problems);
         Jobs = await jobs.ListAsync(houseId, cancellationToken).ConfigureAwait(false);
         return Page();
     }

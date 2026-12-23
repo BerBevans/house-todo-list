@@ -393,6 +393,73 @@ public sealed class JobsPageTests : IAsyncLifetime, IDisposable
         Assert.Equal("With token", Assert.Single(await jobs.ListAsync(houseId)).Title);
     }
 
+    [Fact]
+    public async Task AJobAddedWithSpacesAroundItsTextIsStoredTidiedAndRedirectsBack()
+    {
+        using var response = await Submit("  Clear gutters  ", "  Front\r\nBack  ");
+
+        var stored = Assert.Single(await jobs.ListAsync(houseId));
+        Assert.Equal(HttpStatusCode.Found, response.StatusCode);
+        Assert.Equal("/", response.Headers.Location?.OriginalString);
+        Assert.Equal(("Clear gutters", "Front\nBack"), (stored.Title, stored.Description));
+    }
+
+    [Fact]
+    public async Task AnEmptyTitleMessageIsTiedToTheTitleFieldOnly()
+    {
+        using var response = await Submit("", "Needs doing soon");
+        var page = await response.Content.ReadAsStringAsync();
+
+        Assert.Contains("<p id=\"Title-error\" class=\"error\" role=\"alert\">Enter a title.</p>", page, StringComparison.Ordinal);
+        Assert.Contains("aria-describedby=\"Title-error\"", TitleField(page), StringComparison.Ordinal);
+        Assert.DoesNotContain("aria-describedby", DescriptionField(page), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ADescriptionMessageIsTiedToTheDescriptionFieldOnly()
+    {
+        using var response = await Submit("Mend the fence", new string('d', Job.DescriptionMaxLength + 1));
+        var page = await response.Content.ReadAsStringAsync();
+
+        Assert.Contains("<p id=\"Description-error\" class=\"error\" role=\"alert\">The description must be 2,000 characters or fewer.</p>", page, StringComparison.Ordinal);
+        Assert.Contains("aria-describedby=\"Description-error\"", DescriptionField(page), StringComparison.Ordinal);
+        Assert.DoesNotContain("aria-describedby", TitleField(page), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WithBothMessagesEachFieldPointsAtItsOwn()
+    {
+        using var response = await Submit(new string('b', Job.TitleMaxLength + 1), new string('d', Job.DescriptionMaxLength + 1));
+        var page = await response.Content.ReadAsStringAsync();
+
+        Assert.Contains("<p id=\"Title-error\" class=\"error\" role=\"alert\">The title must be 200 characters or fewer.</p>", page, StringComparison.Ordinal);
+        Assert.Contains("<p id=\"Description-error\" class=\"error\" role=\"alert\">The description must be 2,000 characters or fewer.</p>", page, StringComparison.Ordinal);
+        Assert.Contains("aria-describedby=\"Title-error\"", TitleField(page), StringComparison.Ordinal);
+        Assert.Contains("aria-describedby=\"Description-error\"", DescriptionField(page), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AFreshlyLoadedPageTiesNoMessageToEitherField()
+    {
+        var page = await Load();
+
+        Assert.DoesNotContain("aria-describedby", TitleField(page), StringComparison.Ordinal);
+        Assert.DoesNotContain("aria-describedby", DescriptionField(page), StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"Title-error\"", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"Description-error\"", page, StringComparison.Ordinal);
+    }
+
+    private static string TitleField(string page) => Field(page, "<input[^>]*\\bid=\"Title\"[^>]*>");
+
+    private static string DescriptionField(string page) => Field(page, "<textarea[^>]*\\bid=\"Description\"[^>]*>");
+
+    private static string Field(string page, string pattern)
+    {
+        var field = Regex.Match(page, pattern);
+        Assert.True(field.Success);
+        return field.Value;
+    }
+
     private Task<HttpResponseMessage> Submit(string title, string description = "") =>
         app.SubmitFormAsync("/", [new KeyValuePair<string, string>("Title", title), new KeyValuePair<string, string>("Description", description)]);
 
