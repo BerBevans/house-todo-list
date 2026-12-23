@@ -41,6 +41,7 @@ internal static class Program
         builder.Services.AddAccessAuthentication(builder.Configuration);
         builder.Services.AddScoped<HouseMembership>();
         builder.Services.AddScoped<AddJob>();
+        builder.Services.AddScoped<EditJob>();
         builder.Services.AddRazorPages();
         configureServices?.Invoke(builder.Services);
 

@@ -23,6 +23,29 @@ public sealed class IdTests
     }
 
     [Fact]
+    public void TheTextOfAGuidParsesToThatJobId()
+    {
+        var expected = JobId.New();
+
+        var parsed = JobId.TryParse(expected.Value.ToString(), out var id);
+
+        Assert.True(parsed);
+        Assert.Equal(expected, id);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("abc")]
+    public void TextThatIsNotAGuidDoesNotParseToAJobId(string? text)
+    {
+        var parsed = JobId.TryParse(text, out var id);
+
+        Assert.False(parsed);
+        Assert.Equal(default, id);
+    }
+
+    [Fact]
     public void AJobHoldsWhatItWasCreatedWith()
     {
         var id = JobId.New();

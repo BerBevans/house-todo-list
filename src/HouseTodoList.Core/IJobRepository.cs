@@ -8,4 +8,10 @@ public interface IJobRepository
 
     /// <summary>Lists the house's jobs, oldest first, with jobs created at the same time ordered by ID.</summary>
     Task<IReadOnlyList<Job>> ListAsync(HouseId houseId, CancellationToken cancellationToken = default);
+
+    /// <summary>The house's job with this ID, or null when the house has none.</summary>
+    Task<Job?> FindAsync(HouseId houseId, JobId jobId, CancellationToken cancellationToken = default);
+
+    /// <summary>Replaces the title and description of the house's job with this ID. False when the house has none.</summary>
+    Task<bool> UpdateAsync(HouseId houseId, JobId jobId, string title, string? description, CancellationToken cancellationToken = default);
 }
