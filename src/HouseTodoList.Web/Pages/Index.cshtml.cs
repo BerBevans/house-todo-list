@@ -48,6 +48,19 @@ internal sealed class IndexModel(HouseMembership membership, IJobRepository jobs
         return Page();
     }
 
+    /// <summary>Deletes the member's house's job whose ID the row's form posted.</summary>
+    public async Task<IActionResult> OnPostDeleteAsync(string? job, CancellationToken cancellationToken)
+    {
+        if (!JobId.TryParse(job, out var jobId))
+        {
+            return NotFound();
+        }
+
+        var houseId = await HouseOfMemberAsync(cancellationToken).ConfigureAwait(false);
+        var deleted = await jobs.DeleteAsync(houseId, jobId, cancellationToken).ConfigureAwait(false);
+        return deleted ? RedirectToPage() : NotFound();
+    }
+
     /// <summary>The signed-in member's house. The membership gate has already refused anyone who isn't a member, so there is always one.</summary>
     private async Task<HouseId> HouseOfMemberAsync(CancellationToken cancellationToken) =>
         (await membership.FindMemberAsync(AccessAuthentication.EmailOf(User)!, cancellationToken).ConfigureAwait(false))!.HouseId;

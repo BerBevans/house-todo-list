@@ -32,6 +32,10 @@ else
                     <div class="job-description">@job.Description</div>
                 }
                 <a class="job-edit" href="/jobs/@job.Id.Value/edit" aria-label="Edit @job.Title">Edit</a>
+                <form method="post" asp-page-handler="delete">
+                    <input type="hidden" name="job" value="@job.Id.Value">
+                    <button type="submit" class="job-delete" aria-label="Delete @job.Title">Delete</button>
+                </form>
             </li>
         }
     </ul>

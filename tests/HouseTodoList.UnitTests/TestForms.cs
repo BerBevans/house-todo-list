@@ -23,6 +23,24 @@ internal static partial class TestForms
     [GeneratedRegex(""""<(?:input|textarea|select)\b[^>]*?\bname="([^"]*)"""", RegexOptions.IgnoreCase)]
     private static partial Regex FieldName();
 
+    [GeneratedRegex(""""<form\b[^>]*?\baction="([^"]*)"[^>]*>(.*?)</form>"""", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex Form();
+
+    [GeneratedRegex(""""<button\b[^>]*?\baria-label="([^"]*)"""", RegexOptions.IgnoreCase)]
+    private static partial Regex ButtonName();
+
+    [GeneratedRegex(""""<input\b(?=[^>]*\btype="hidden")(?=[^>]*\bname="([^"]*)")(?=[^>]*\bvalue="([^"]*)")[^>]*>"""", RegexOptions.IgnoreCase)]
+    private static partial Regex HiddenInput();
+
+    /// <summary>The action and hidden fields of each form holding a button with this accessible name, from the top of the page.</summary>
+    internal static IReadOnlyList<(string Action, IReadOnlyList<KeyValuePair<string, string>> Hidden)> FormsWithButton(string html, string buttonName) =>
+        [.. Form().Matches(html)
+            .Where(form => ButtonName().Matches(form.Groups[2].Value).Any(button => WebUtility.HtmlDecode(button.Groups[1].Value) == buttonName))
+            .Select(form => (
+                WebUtility.HtmlDecode(form.Groups[1].Value),
+                (IReadOnlyList<KeyValuePair<string, string>>)[.. HiddenInput().Matches(form.Groups[2].Value)
+                    .Select(input => new KeyValuePair<string, string>(WebUtility.HtmlDecode(input.Groups[1].Value), WebUtility.HtmlDecode(input.Groups[2].Value)))]))];
+
     /// <summary>
     /// Maps the three forms, and a page that answers 404 with a post handler of its own. Each form's page sets the anti-forgery
     /// cookie as the framework does, except the one without a token.

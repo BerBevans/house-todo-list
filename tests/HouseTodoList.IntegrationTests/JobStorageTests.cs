@@ -304,6 +304,36 @@ public sealed class JobStorageTests : IDisposable
         Assert.Equal([added with { Title = "Mend the gutter", Description = description }, another], stored);
     }
 
+    [Fact]
+    public async Task AJobIsDeletedOnlyThroughItsOwnHouseAndNoOtherJobGoesWithIt()
+    {
+        var houseB = HouseId.New();
+        var inA = new Job(JobId.New(), houseId, "in A", DateTimeOffset.UnixEpoch);
+        var first = new Job(JobId.New(), houseB, "B1", DateTimeOffset.UnixEpoch);
+        var second = new Job(JobId.New(), houseB, "B2", DateTimeOffset.UnixEpoch.AddHours(1));
+
+        var (refused, afterRefusal, deleted, afterDelete) = await RunAsync(async (db, jobs) =>
+        {
+            db.Houses.Add(new House(houseB, "Next door"));
+            await db.SaveChangesAsync().ConfigureAwait(false);
+            await jobs.AddAsync(inA).ConfigureAwait(false);
+            await jobs.AddAsync(first).ConfigureAwait(false);
+            await jobs.AddAsync(second).ConfigureAwait(false);
+            async Task<Job[]> StoredAsync() =>
+                [.. await jobs.ListAsync(houseId).ConfigureAwait(false), .. await jobs.ListAsync(houseB).ConfigureAwait(false)];
+            return (
+                await jobs.DeleteAsync(houseId, first.Id).ConfigureAwait(false),
+                await StoredAsync().ConfigureAwait(false),
+                await jobs.DeleteAsync(houseB, first.Id).ConfigureAwait(false),
+                await StoredAsync().ConfigureAwait(false));
+        }).ConfigureAwait(true);
+
+        Assert.False(refused);
+        Assert.Equal([inA, first, second], afterRefusal);
+        Assert.True(deleted);
+        Assert.Equal([inA, second], afterDelete);
+    }
+
     private Job At(DateTimeOffset created, string title) => new(JobId.New(), houseId, title, created);
 
     private Task<IReadOnlyList<Job>> AddAndListAsync(params Job[] toAdd) =>
