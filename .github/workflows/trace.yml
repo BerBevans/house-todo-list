@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: BerBevans/harness-poc/actions/trace-run@v0.30.0
+      - uses: BerBevans/harness-poc/actions/trace-run@v0.30.3
         with:
           run-id: ${{ github.event.workflow_run.id || inputs.run-id }}
           run-attempt: ${{ github.event.workflow_run.run_attempt }}
