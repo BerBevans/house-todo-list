@@ -255,6 +255,55 @@ public sealed class JobStorageTests : IDisposable
         Assert.Equal([earlier.UtcTicks, later.UtcTicks], created);
     }
 
+    [Fact]
+    public async Task AHouseCanNeitherFindNorUpdateAnotherHousesJob()
+    {
+        var otherHouse = HouseId.New();
+        var theirs = new Job(JobId.New(), otherHouse, "theirs", DateTimeOffset.UnixEpoch, "their note");
+        var ours = new Job(JobId.New(), houseId, "ours", DateTimeOffset.UnixEpoch, "our note");
+
+        var (found, updated, stored, kept) = await RunAsync(async (db, jobs) =>
+        {
+            db.Houses.Add(new House(otherHouse, "Next door"));
+            await db.SaveChangesAsync().ConfigureAwait(false);
+            await jobs.AddAsync(theirs).ConfigureAwait(false);
+            await jobs.AddAsync(ours).ConfigureAwait(false);
+            return (
+                await jobs.FindAsync(houseId, theirs.Id).ConfigureAwait(false),
+                await jobs.UpdateAsync(houseId, theirs.Id, "mine now", null).ConfigureAwait(false),
+                await jobs.ListAsync(otherHouse).ConfigureAwait(false),
+                await jobs.ListAsync(houseId).ConfigureAwait(false));
+        }).ConfigureAwait(true);
+
+        Assert.Null(found);
+        Assert.False(updated);
+        Assert.Equal([theirs], stored);
+        Assert.Equal([ours], kept);
+    }
+
+    [Theory]
+    [InlineData("Front of the house")]
+    [InlineData(null)]
+    public async Task AHouseFindsAndUpdatesOnlyTheJobAskedForKeepingItsIdHouseAndCreatedTime(string? description)
+    {
+        var added = new Job(JobId.New(), houseId, "Fix the gutter", new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero).AddTicks(7), "Back of the house");
+        var another = At(added.Created.AddHours(1), "Mow the lawn");
+
+        var (found, updated, stored) = await RunAsync(async (_, jobs) =>
+        {
+            await jobs.AddAsync(added).ConfigureAwait(false);
+            await jobs.AddAsync(another).ConfigureAwait(false);
+            return (
+                await jobs.FindAsync(houseId, added.Id).ConfigureAwait(false),
+                await jobs.UpdateAsync(houseId, added.Id, "Mend the gutter", description).ConfigureAwait(false),
+                await jobs.ListAsync(houseId).ConfigureAwait(false));
+        }).ConfigureAwait(true);
+
+        Assert.Equal(added, found);
+        Assert.True(updated);
+        Assert.Equal([added with { Title = "Mend the gutter", Description = description }, another], stored);
+    }
+
     private Job At(DateTimeOffset created, string title) => new(JobId.New(), houseId, title, created);
 
     private Task<IReadOnlyList<Job>> AddAndListAsync(params Job[] toAdd) =>

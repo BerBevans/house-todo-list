@@ -1,0 +1,19 @@
+@page "/jobs/{id}/edit"
+@model EditJobModel
+<h1>Edit job</h1>
+<form method="post">
+    <label for="Title">Title</label>
+    <input id="Title" name="Title" type="text" value="@Model.Title" autocomplete="off" aria-describedby="@(Model.TitleMessage is null ? null : "Title-error")">
+    @if (Model.TitleMessage is not null)
+    {
+        <p id="Title-error" class="error" role="alert">@Model.TitleMessage</p>
+    }
+    <label for="Description">Description (optional)</label>
+    <textarea id="Description" name="Description" rows="3" aria-describedby="@(Model.DescriptionMessage is null ? null : "Description-error")">@Model.Description</textarea>
+    @if (Model.DescriptionMessage is not null)
+    {
+        <p id="Description-error" class="error" role="alert">@Model.DescriptionMessage</p>
+    }
+    <button type="submit">Save changes</button>
+</form>
+<a class="cancel" href="/">Cancel</a>
