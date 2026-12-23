@@ -37,7 +37,7 @@ public sealed class AddJobTests
     {
         var result = await AddAsync(title);
 
-        Assert.Equal([AddJobProblem.TitleEmpty], result.Problems);
+        Assert.Equal([JobProblem.TitleEmpty], result.Problems);
         Assert.Null(result.Job);
         Assert.Empty(await jobs.ListAsync(houseId));
     }
@@ -47,7 +47,7 @@ public sealed class AddJobTests
     {
         var result = await AddAsync(new string('a', Job.TitleMaxLength + 1));
 
-        Assert.Equal([AddJobProblem.TitleTooLong], result.Problems);
+        Assert.Equal([JobProblem.TitleTooLong], result.Problems);
         Assert.Null(result.Job);
         Assert.Empty(await jobs.ListAsync(houseId));
     }
@@ -121,7 +121,7 @@ public sealed class AddJobTests
     {
         var result = await AddAsync("Mend the fence", new string('d', Job.DescriptionMaxLength + 1));
 
-        Assert.Equal([AddJobProblem.DescriptionTooLong], result.Problems);
+        Assert.Equal([JobProblem.DescriptionTooLong], result.Problems);
         Assert.Null(result.Job);
         Assert.Empty(await jobs.ListAsync(houseId));
     }
@@ -142,7 +142,7 @@ public sealed class AddJobTests
     {
         var result = await AddAsync("", new string('d', Job.DescriptionMaxLength + 1));
 
-        Assert.Equal([AddJobProblem.TitleEmpty, AddJobProblem.DescriptionTooLong], result.Problems);
+        Assert.Equal([JobProblem.TitleEmpty, JobProblem.DescriptionTooLong], result.Problems);
         Assert.Empty(await jobs.ListAsync(houseId));
     }
 
