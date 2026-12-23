@@ -281,8 +281,10 @@ public sealed class JobStorageTests : IDisposable
         Assert.Equal([ours], kept);
     }
 
-    [Fact]
-    public async Task AHouseFindsAndUpdatesOnlyTheJobAskedForKeepingItsIdHouseAndCreatedTime()
+    [Theory]
+    [InlineData("Front of the house")]
+    [InlineData(null)]
+    public async Task AHouseFindsAndUpdatesOnlyTheJobAskedForKeepingItsIdHouseAndCreatedTime(string? description)
     {
         var added = new Job(JobId.New(), houseId, "Fix the gutter", new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero).AddTicks(7), "Back of the house");
         var another = At(added.Created.AddHours(1), "Mow the lawn");
@@ -293,13 +295,13 @@ public sealed class JobStorageTests : IDisposable
             await jobs.AddAsync(another).ConfigureAwait(false);
             return (
                 await jobs.FindAsync(houseId, added.Id).ConfigureAwait(false),
-                await jobs.UpdateAsync(houseId, added.Id, "Mend the gutter", null).ConfigureAwait(false),
+                await jobs.UpdateAsync(houseId, added.Id, "Mend the gutter", description).ConfigureAwait(false),
                 await jobs.ListAsync(houseId).ConfigureAwait(false));
         }).ConfigureAwait(true);
 
         Assert.Equal(added, found);
         Assert.True(updated);
-        Assert.Equal([added with { Title = "Mend the gutter", Description = null }, another], stored);
+        Assert.Equal([added with { Title = "Mend the gutter", Description = description }, another], stored);
     }
 
     private Job At(DateTimeOffset created, string title) => new(JobId.New(), houseId, title, created);
