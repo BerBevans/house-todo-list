@@ -14,4 +14,7 @@ public interface IJobRepository
 
     /// <summary>Replaces the title and description of the house's job with this ID. False when the house has none.</summary>
     Task<bool> UpdateAsync(HouseId houseId, JobId jobId, string title, string? description, CancellationToken cancellationToken = default);
+
+    /// <summary>Deletes the house's job with this ID. False when the house has none.</summary>
+    Task<bool> DeleteAsync(HouseId houseId, JobId jobId, CancellationToken cancellationToken = default);
 }

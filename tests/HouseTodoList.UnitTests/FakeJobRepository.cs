@@ -19,7 +19,7 @@ internal sealed class FakeJobRepository : IJobRepository
     /// <summary>When true, a job is removed as soon as it has been found, so a later update matches nothing.</summary>
     internal bool RemoveWhenFound { get; set; }
 
-    /// <summary>Removes a job, as nothing in the app can yet.</summary>
+    /// <summary>Removes a job of any house, for a test to take one away behind the page's back.</summary>
     internal void Remove(JobId jobId)
     {
         lock (jobs)
@@ -53,6 +53,14 @@ internal sealed class FakeJobRepository : IJobRepository
             }
 
             return Task.FromResult(index >= 0);
+        }
+    }
+
+    public Task<bool> DeleteAsync(HouseId houseId, JobId jobId, CancellationToken cancellationToken = default)
+    {
+        lock (jobs)
+        {
+            return Task.FromResult(jobs.RemoveAll(j => j.HouseId == houseId && j.Id == jobId) > 0);
         }
     }
 

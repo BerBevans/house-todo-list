@@ -131,6 +131,27 @@ internal sealed class AccessApp : IDisposable
     }
 
     /// <summary>
+    /// Loads "/" and posts the form holding the button with this accessible name, to the form's own action with its own
+    /// hidden fields, the anti-forgery token among them. <paramref name="which"/> picks between buttons of the same name,
+    /// counting from the top. A page with no such button fails the calling test. A redirect in the answer is not followed.
+    /// </summary>
+    internal async Task<HttpResponseMessage> PressAsync(string buttonName, int which = 0, string? token = null)
+    {
+        token ??= Token();
+        using var page = await SendWithTokenAsync("/", token).ConfigureAwait(false);
+        var forms = TestForms.FormsWithButton(await page.Content.ReadAsStringAsync().ConfigureAwait(false), buttonName);
+        if (forms.Count <= which)
+        {
+            Assert.Fail($"The page has {forms.Count} buttons named {buttonName}.");
+        }
+
+        using var content = new FormUrlEncodedContent(forms[which].Hidden);
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(forms[which].Action, UriKind.Relative)) { Content = content };
+        request.Headers.Add(AccessAuthentication.TokenHeader, token);
+        return await client.SendAsync(request).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Posts to <paramref name="path"/> with the anti-forgery token of <paramref name="tokenPagePath"/>, for a path whose own page
     /// doesn't load. Unlike <see cref="SubmitFormAsync"/>, it checks no field names.
     /// </summary>

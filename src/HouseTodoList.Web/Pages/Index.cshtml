@@ -1,7 +1,7 @@
 @page "/"
 @model IndexModel
 <h1>Jobs</h1>
-<form method="post">
+<form method="post" asp-page="/Index">
     <label for="Title">Title</label>
     <input id="Title" name="Title" type="text" value="@Model.Title" autocomplete="off" aria-describedby="@(Model.TitleMessage is null ? null : "Title-error")">
     @if (Model.TitleMessage is not null)
@@ -32,6 +32,10 @@ else
                     <div class="job-description">@job.Description</div>
                 }
                 <a class="job-edit" href="/jobs/@job.Id.Value/edit" aria-label="Edit @job.Title">Edit</a>
+                <form method="post" asp-page-handler="delete">
+                    <input type="hidden" name="job" value="@job.Id.Value">
+                    <button type="submit" class="job-delete" aria-label="Delete @job.Title">Delete</button>
+                </form>
             </li>
         }
     </ul>
