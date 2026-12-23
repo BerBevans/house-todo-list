@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace HouseTodoList.Web.Pages;
 
-/// <summary>The home page: the house's jobs, and a form that adds one.</summary>
+/// <summary>The home page: the house's jobs, each with a button that deletes it, and a form that adds one.</summary>
 internal sealed class IndexModel(HouseMembership membership, IJobRepository jobs, AddJob addJob) : PageModel
 {
     /// <summary>What the member typed in "Title", kept as typed when the add is refused.</summary>

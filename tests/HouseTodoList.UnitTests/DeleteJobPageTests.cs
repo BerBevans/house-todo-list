@@ -47,7 +47,8 @@ public sealed class DeleteJobPageTests : IAsyncLifetime, IDisposable
         Assert.Equal([bath], await jobs.ListAsync(houseId));
         Assert.DoesNotContain("Fix the leaking tap", page, StringComparison.Ordinal);
         Assert.Contains("Buy new bath", page, StringComparison.Ordinal);
-        Assert.DoesNotContain("role=\"alert\"", page, StringComparison.Ordinal);
+        Assert.Matches("<main>\\s*<h1>Jobs</h1>\\s*<form\\b", page);
+        Assert.Matches("</form>\\s*<ul class=\"jobs\">", page);
     }
 
     [Fact]
@@ -115,6 +116,21 @@ public sealed class DeleteJobPageTests : IAsyncLifetime, IDisposable
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal([theirs], await jobs.ListAsync(theirs.HouseId));
+        Assert.Equal([tap], await jobs.ListAsync(houseId));
+    }
+
+    [Fact]
+    public async Task TheAddFormStillAddsAJobWhenTheListIsOpenAtTheDeleteAddress()
+    {
+        using var list = await app.SendWithTokenAsync(DeletePath, app.Token());
+        var addForm = Regex.Match(await list.Content.ReadAsStringAsync(), "<form\\b([^>]*)>(?:(?!</form>).)*>Add job</button>", RegexOptions.Singleline).Groups[1].Value;
+
+        Assert.Contains("action=\"/\"", addForm, StringComparison.Ordinal);
+
+        using var response = await app.PostWithTokenFromAsync(DeletePath, "/", [new("Title", "Buy new bath"), new("Description", "")]);
+
+        Assert.Equal(HttpStatusCode.Found, response.StatusCode);
+        Assert.Equal([tap.Title, "Buy new bath"], (await jobs.ListAsync(houseId)).Select(job => job.Title));
     }
 
     [Theory]
