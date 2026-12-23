@@ -60,6 +60,18 @@ public sealed class EditJobPageTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task MarkupInAJobIsShownAsTextInBothFields()
+    {
+        var marked = new Job(JobId.New(), houseId, "\"><b>Tap</b>", AccessApp.Now, "</textarea><b>Note</b>");
+        await jobs.AddAsync(marked);
+
+        var page = await Load(PathOf(marked.Id));
+
+        Assert.Contains("value=\"&quot;&gt;&lt;b&gt;Tap&lt;/b&gt;\"", page, StringComparison.Ordinal);
+        Assert.Contains(">&lt;/textarea&gt;&lt;b&gt;Note&lt;/b&gt;</textarea>", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task SavingChangesTheTextAndKeepsTheJobsPlaceIdAndCreatedTime()
     {
         await jobs.AddAsync(new Job(JobId.New(), houseId, "Older job", AccessApp.Now.AddHours(-3)));
@@ -141,8 +153,10 @@ public sealed class EditJobPageTests : IAsyncLifetime, IDisposable
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(titleLength > 0, page.Contains("<p id=\"Title-error\" class=\"error\" role=\"alert\">The title must be 200 characters or fewer.</p>", StringComparison.Ordinal));
         Assert.Equal(titleLength > 0, page.Contains("aria-describedby=\"Title-error\"", StringComparison.Ordinal));
+        Assert.Equal(titleLength > 0, Regex.IsMatch(page, "<input id=\"Title\"[^>]* aria-describedby=\"Title-error\">\\s*<p id=\"Title-error\""));
         Assert.Equal(descriptionLength > 0, page.Contains("<p id=\"Description-error\" class=\"error\" role=\"alert\">The description must be 2,000 characters or fewer.</p>", StringComparison.Ordinal));
         Assert.Equal(descriptionLength > 0, page.Contains("aria-describedby=\"Description-error\"", StringComparison.Ordinal));
+        Assert.Equal(descriptionLength > 0, Regex.IsMatch(page, "<textarea id=\"Description\"[^>]* aria-describedby=\"Description-error\">[^<]*</textarea>\\s*<p id=\"Description-error\""));
         Assert.Contains($"value=\"{title}\"", page, StringComparison.Ordinal);
         Assert.Contains($">{description}</textarea>", page, StringComparison.Ordinal);
         Assert.Equal(tap, await Stored());
@@ -249,10 +263,14 @@ public sealed class EditJobPageTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
-    public async Task WhenTwoMembersSaveTheSameJobTheLastSaveWins()
+    public async Task WhenTwoMembersHaveTheSameJobOpenTheLastSaveWins()
     {
-        using var first = await Save(tap.Id, "First title", "");
-        using var second = await Save(tap.Id, "Second title", "", app.Token(email: OtherOwner));
+        var (member, otherMember) = (app.Token(), app.Token(email: OtherOwner));
+        var form = TestForms.TokenIn(await Load(PathOf(tap.Id), member));
+        var otherForm = TestForms.TokenIn(await Load(PathOf(tap.Id), otherMember));
+
+        using var first = await PostOpened("First title", form, member);
+        using var second = await PostOpened("Second title", otherForm, otherMember);
 
         Assert.Equal(HttpStatusCode.Found, first.StatusCode);
         Assert.Equal(HttpStatusCode.Found, second.StatusCode);
@@ -278,14 +296,21 @@ public sealed class EditJobPageTests : IAsyncLifetime, IDisposable
 
     private static KeyValuePair<string, string>[] Fields(string title, string description) => [new("Title", title), new("Description", description)];
 
-    private Task<HttpResponseMessage> Save(JobId jobId, string title, string description, string? token = null) =>
-        app.SubmitFormAsync(PathOf(jobId), Fields(title, description), token);
+    private Task<HttpResponseMessage> Save(JobId jobId, string title, string description) =>
+        app.SubmitFormAsync(PathOf(jobId), Fields(title, description));
+
+    private async Task<HttpResponseMessage> PostOpened(string title, string antiforgery, string token)
+    {
+        using var post = new HttpRequestMessage(HttpMethod.Post, new Uri(PathOf(tap.Id), UriKind.Relative)) { Content = new FormUrlEncodedContent([.. Fields(title, ""), new(TestForms.TokenField, antiforgery)]) };
+        post.Headers.Add("Cf-Access-Jwt-Assertion", token);
+        return await app.SendAsync(post).ConfigureAwait(false);
+    }
 
     private async Task<Job> Stored() => (await jobs.FindAsync(houseId, tap.Id).ConfigureAwait(false))!;
 
-    private async Task<string> Load(string path)
+    private async Task<string> Load(string path, string? token = null)
     {
-        using var response = await app.SendWithTokenAsync(path, app.Token()).ConfigureAwait(false);
+        using var response = await app.SendWithTokenAsync(path, token ?? app.Token()).ConfigureAwait(false);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await response.Content.ReadAsStringAsync().ConfigureAwait(false);
     }
