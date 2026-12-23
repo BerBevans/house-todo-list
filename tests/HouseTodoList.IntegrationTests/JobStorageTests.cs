@@ -255,6 +255,47 @@ public sealed class JobStorageTests : IDisposable
         Assert.Equal([earlier.UtcTicks, later.UtcTicks], created);
     }
 
+    [Fact]
+    public async Task AHouseCanNeitherFindNorUpdateAnotherHousesJob()
+    {
+        var otherHouse = HouseId.New();
+        var theirs = new Job(JobId.New(), otherHouse, "theirs", DateTimeOffset.UnixEpoch, "their note");
+
+        var (found, updated, stored) = await RunAsync(async (db, jobs) =>
+        {
+            db.Houses.Add(new House(otherHouse, "Next door"));
+            await db.SaveChangesAsync().ConfigureAwait(false);
+            await jobs.AddAsync(theirs).ConfigureAwait(false);
+            return (
+                await jobs.FindAsync(houseId, theirs.Id).ConfigureAwait(false),
+                await jobs.UpdateAsync(houseId, theirs.Id, "mine now", null).ConfigureAwait(false),
+                await jobs.ListAsync(otherHouse).ConfigureAwait(false));
+        }).ConfigureAwait(true);
+
+        Assert.Null(found);
+        Assert.False(updated);
+        Assert.Equal([theirs], stored);
+    }
+
+    [Fact]
+    public async Task AHouseFindsAndUpdatesItsOwnJobKeepingItsIdHouseAndCreatedTime()
+    {
+        var added = new Job(JobId.New(), houseId, "Fix the gutter", new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero).AddTicks(7), "Back of the house");
+
+        var (found, updated, stored) = await RunAsync(async (_, jobs) =>
+        {
+            await jobs.AddAsync(added).ConfigureAwait(false);
+            return (
+                await jobs.FindAsync(houseId, added.Id).ConfigureAwait(false),
+                await jobs.UpdateAsync(houseId, added.Id, "Mend the gutter", null).ConfigureAwait(false),
+                await jobs.ListAsync(houseId).ConfigureAwait(false));
+        }).ConfigureAwait(true);
+
+        Assert.Equal(added, found);
+        Assert.True(updated);
+        Assert.Equal([added with { Title = "Mend the gutter", Description = null }], stored);
+    }
+
     private Job At(DateTimeOffset created, string title) => new(JobId.New(), houseId, title, created);
 
     private Task<IReadOnlyList<Job>> AddAndListAsync(params Job[] toAdd) =>

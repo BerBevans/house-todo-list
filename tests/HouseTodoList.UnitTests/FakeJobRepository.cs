@@ -16,6 +16,46 @@ internal sealed class FakeJobRepository : IJobRepository
         }
     }
 
+    /// <summary>When true, a job is removed as soon as it has been found, so a later update matches nothing.</summary>
+    internal bool RemoveWhenFound { get; set; }
+
+    /// <summary>Removes a job, as nothing in the app can yet.</summary>
+    internal void Remove(JobId jobId)
+    {
+        lock (jobs)
+        {
+            jobs.RemoveAll(j => j.Id == jobId);
+        }
+    }
+
+    public Task<Job?> FindAsync(HouseId houseId, JobId jobId, CancellationToken cancellationToken = default)
+    {
+        lock (jobs)
+        {
+            var found = jobs.SingleOrDefault(j => j.HouseId == houseId && j.Id == jobId);
+            if (RemoveWhenFound)
+            {
+                Remove(jobId);
+            }
+
+            return Task.FromResult(found);
+        }
+    }
+
+    public Task<bool> UpdateAsync(HouseId houseId, JobId jobId, string title, string? description, CancellationToken cancellationToken = default)
+    {
+        lock (jobs)
+        {
+            var index = jobs.FindIndex(j => j.HouseId == houseId && j.Id == jobId);
+            if (index >= 0)
+            {
+                jobs[index] = jobs[index] with { Title = title, Description = description };
+            }
+
+            return Task.FromResult(index >= 0);
+        }
+    }
+
     public Task AddAsync(Job job, CancellationToken cancellationToken = default)
     {
         Add(job);
