@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - id: spec
-        uses: BerBevans/harness-poc/actions/spec-agent@v0.30.0
+        uses: BerBevans/harness-poc/actions/spec-agent@v0.30.3
         with:
           owner-user-ids: 19948387
           factory-app-slugs: berbevans-factory-spec,berbevans-factory-implementer
@@ -40,7 +40,7 @@ jobs:
           r2-access-key-id: ${{ secrets.R2_ACCESS_KEY_ID }}
           r2-secret-access-key: ${{ secrets.R2_SECRET_ACCESS_KEY }}
       - if: steps.spec.outputs.outcome == 'complete'
-        uses: BerBevans/harness-poc/actions/holdout-request@v0.30.0
+        uses: BerBevans/harness-poc/actions/holdout-request@v0.30.3
         with:
           holdout-repository: BerBevans/house-todo-list-acceptance-tests
           issue: ${{ steps.spec.outputs.issue }}
