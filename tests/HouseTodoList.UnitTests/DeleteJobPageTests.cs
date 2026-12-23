@@ -131,6 +131,15 @@ public sealed class DeleteJobPageTests : IAsyncLifetime, IDisposable
         Assert.Equal([tap], await jobs.ListAsync(houseId));
     }
 
+    [Fact]
+    public async Task AnIdInTheAddressDoesNotStandInForTheMissingField()
+    {
+        using var response = await app.PostWithTokenFromAsync("/", $"{DeletePath}&job={tap.Id.Value}", []);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal([tap], await jobs.ListAsync(houseId));
+    }
+
     [Theory]
     [InlineData(true, null)]
     [InlineData(true, "not-the-token")]

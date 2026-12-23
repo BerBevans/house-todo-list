@@ -49,7 +49,7 @@ internal sealed class IndexModel(HouseMembership membership, IJobRepository jobs
     }
 
     /// <summary>Deletes the member's house's job whose ID the row's form posted.</summary>
-    public async Task<IActionResult> OnPostDeleteAsync(string? job, CancellationToken cancellationToken)
+    public async Task<IActionResult> OnPostDeleteAsync([FromForm] string? job, CancellationToken cancellationToken)
     {
         if (!JobId.TryParse(job, out var jobId))
         {
