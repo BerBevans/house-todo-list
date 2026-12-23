@@ -2,6 +2,8 @@
 # skips any other sender, label or issue author. The agent works without a GitHub token; the
 # implementer App's token is created only after the agent and the test run, to push and post.
 name: Implement
+# The Trace workflow finds the issue by this name. Keep this exact form.
+run-name: Implement issue ${{ github.event.issue.number }}
 
 on:
   issues:

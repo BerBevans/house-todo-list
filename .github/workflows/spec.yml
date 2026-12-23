@@ -2,6 +2,9 @@
 # that has it. The agent writes files only; the spec App's token posts them after it exits. A round
 # that ends with the spec complete then asks the private repo to draft its holdout scenarios.
 name: Spec
+# The Trace workflow finds the issue by this name. Keep both forms: the first is for
+# an event that can start a round. It needs the repo's owner to be a user, not an organisation.
+run-name: ${{ github.event.sender.login == github.repository_owner && !github.event.issue.pull_request && (github.event.label.name == 'needs-spec' || (github.event_name == 'issue_comment' && contains(github.event.issue.labels.*.name, 'needs-spec'))) && 'Spec issue' || 'Spec not needed for issue' }} ${{ github.event.issue.number }}
 
 on:
   issues:
