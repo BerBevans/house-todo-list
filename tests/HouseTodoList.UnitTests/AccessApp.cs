@@ -130,6 +130,21 @@ internal sealed class AccessApp : IDisposable
         return await client.SendAsync(request).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Posts to <paramref name="path"/> with the anti-forgery token of <paramref name="tokenPagePath"/>, for a path whose own page
+    /// doesn't load. Unlike <see cref="SubmitFormAsync"/>, it checks no field names.
+    /// </summary>
+    internal async Task<HttpResponseMessage> PostWithTokenFromAsync(string tokenPagePath, string path, IEnumerable<KeyValuePair<string, string>> fields)
+    {
+        var token = Token();
+        using var page = await SendWithTokenAsync(tokenPagePath, token).ConfigureAwait(false);
+        var antiforgery = TestForms.TokenIn(await page.Content.ReadAsStringAsync().ConfigureAwait(false));
+        using var content = new FormUrlEncodedContent([.. fields, new KeyValuePair<string, string>(TestForms.TokenField, antiforgery)]);
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(path, UriKind.Relative)) { Content = content };
+        request.Headers.Add(AccessAuthentication.TokenHeader, token);
+        return await client.SendAsync(request).ConfigureAwait(false);
+    }
+
     /// <summary>The routes of the endpoints in the app's <see cref="EndpointDataSource"/> and, separately, in the data sources in the route options.</summary>
     internal (IReadOnlyList<string?> Served, IReadOnlyList<string?> Registered) EndpointRoutes()
     {
