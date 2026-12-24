@@ -59,7 +59,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: BerBevans/harness-poc/actions/implement@v0.31.0
+      - uses: BerBevans/harness-poc/actions/implement@v0.32.0
         with:
           mode: fix
           fix-issue: ${{ needs.decide.outputs.issue }}
@@ -73,6 +73,21 @@ jobs:
           claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           otel-endpoint: ${{ vars.GRAFANA_OTLP_ENDPOINT }}
           otel-headers: ${{ secrets.GRAFANA_OTLP_HEADERS }}
+          transcript-public-key: ${{ vars.TRANSCRIPT_PUBLIC_KEY }}
+
+  # The only job with the R2 token and the private key. It never runs an agent or checks anything out.
+  keep-transcript:
+    needs: fix
+    if: always() && needs.fix.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # to delete the encrypted artifact
+    steps:
+      - uses: BerBevans/harness-poc/actions/keep-transcript@v0.32.0
+        with:
+          role: fix
+          private-key: ${{ secrets.TRANSCRIPT_PRIVATE_KEY }}
           r2-endpoint: ${{ secrets.R2_ENDPOINT }}
           r2-bucket: ${{ secrets.R2_BUCKET_NAME }}
           r2-access-key-id: ${{ secrets.R2_ACCESS_KEY_ID }}
