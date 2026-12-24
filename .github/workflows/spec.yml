@@ -37,7 +37,7 @@ jobs:
           otel-headers: ${{ secrets.GRAFANA_OTLP_HEADERS }}
           transcript-public-key: ${{ vars.TRANSCRIPT_PUBLIC_KEY }}
       - if: steps.spec.outputs.outcome == 'complete'
-        uses: BerBevans/harness-poc/actions/holdout-request@v0.31.0
+        uses: BerBevans/harness-poc/actions/holdout-request@v0.32.0
         with:
           holdout-repository: BerBevans/house-todo-list-acceptance-tests
           issue: ${{ steps.spec.outputs.issue }}
