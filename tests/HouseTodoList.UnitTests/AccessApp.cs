@@ -137,6 +137,15 @@ internal sealed class AccessApp : IDisposable
     /// </summary>
     internal async Task<HttpResponseMessage> PressAsync(string buttonName, int which = 0, string? token = null)
     {
+        var press = await LoadButtonAsync(buttonName, which, token).ConfigureAwait(false);
+        return await press().ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Loads "/" as <see cref="PressAsync"/> does, and returns the press, for a test to change the jobs behind the loaded page first.
+    /// </summary>
+    internal async Task<Func<Task<HttpResponseMessage>>> LoadButtonAsync(string buttonName, int which = 0, string? token = null)
+    {
         token ??= Token();
         using var page = await SendWithTokenAsync("/", token).ConfigureAwait(false);
         var forms = TestForms.FormsWithButton(await page.Content.ReadAsStringAsync().ConfigureAwait(false), buttonName);
@@ -145,10 +154,13 @@ internal sealed class AccessApp : IDisposable
             Assert.Fail($"The page has {forms.Count} buttons named {buttonName}.");
         }
 
-        using var content = new FormUrlEncodedContent(forms[which].Hidden);
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(forms[which].Action, UriKind.Relative)) { Content = content };
-        request.Headers.Add(AccessAuthentication.TokenHeader, token);
-        return await client.SendAsync(request).ConfigureAwait(false);
+        return async () =>
+        {
+            using var content = new FormUrlEncodedContent(forms[which].Hidden);
+            using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(forms[which].Action, UriKind.Relative)) { Content = content };
+            request.Headers.Add(AccessAuthentication.TokenHeader, token);
+            return await client.SendAsync(request).ConfigureAwait(false);
+        };
     }
 
     /// <summary>

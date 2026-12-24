@@ -22,21 +22,51 @@
 }
 else
 {
-    <ul class="jobs">
-        @foreach (var job in Model.Jobs)
-        {
-            <li>
-                <div class="job-title">@job.Title</div>
-                @if (job.Description is not null)
-                {
-                    <div class="job-description">@job.Description</div>
-                }
-                <a class="job-edit" href="/jobs/@job.Id.Value/edit" aria-label="Edit @job.Title">Edit</a>
-                <form method="post" asp-page-handler="delete">
-                    <input type="hidden" name="job" value="@job.Id.Value">
-                    <button type="submit" class="job-delete" aria-label="Delete @job.Title">Delete</button>
-                </form>
-            </li>
-        }
-    </ul>
+    var openJobs = Model.JobsThatAre(done: false);
+    var doneJobs = Model.JobsThatAre(done: true);
+    if (openJobs.Count == 0)
+    {
+        <p id="no-open-jobs">No open jobs.</p>
+    }
+    else
+    {
+        <ul class="jobs" id="open-jobs">
+            @foreach (var job in openJobs)
+            {
+                <li>
+                    <div class="job-title">@job.Title</div>
+                    @if (job.Description is not null)
+                    {
+                        <div class="job-description">@job.Description</div>
+                    }
+                    <a class="job-edit" href="/jobs/@job.Id.Value/edit" aria-label="Edit @job.Title">Edit</a>
+                    <form method="post" asp-page-handler="done">
+                        <input type="hidden" name="job" value="@job.Id.Value">
+                        <button type="submit" class="job-done" aria-label="Mark done @job.Title">Done</button>
+                    </form>
+                    <form method="post" asp-page-handler="delete">
+                        <input type="hidden" name="job" value="@job.Id.Value">
+                        <button type="submit" class="job-delete" aria-label="Delete @job.Title">Delete</button>
+                    </form>
+                </li>
+            }
+        </ul>
+    }
+
+    if (doneJobs.Count > 0)
+    {
+        <h2 id="done-heading">Done jobs</h2>
+        <ul class="jobs" id="done-jobs">
+            @foreach (var job in doneJobs)
+            {
+                <li>
+                    <div class="job-title">@job.Title</div>
+                    @if (job.Description is not null)
+                    {
+                        <div class="job-description">@job.Description</div>
+                    }
+                </li>
+            }
+        </ul>
+    }
 }

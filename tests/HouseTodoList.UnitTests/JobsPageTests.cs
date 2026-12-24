@@ -180,7 +180,7 @@ public sealed class JobsPageTests : IAsyncLifetime, IDisposable
         Assert.Equal(HttpStatusCode.Found, response.StatusCode);
         Assert.Equal("/", response.Headers.Location?.OriginalString);
         Assert.Contains(
-            "<div class=\"job-title\">Fix the leaking tap</div>\n                    <div class=\"job-description\">Washer is worn. Check the stopcock too.</div>",
+            "<div class=\"job-title\">Fix the leaking tap</div>\n                        <div class=\"job-description\">Washer is worn. Check the stopcock too.</div>",
             page.ReplaceLineEndings("\n"),
             StringComparison.Ordinal);
         Assert.Equal("Washer is worn. Check the stopcock too.", Assert.Single(await jobs.ListAsync(houseId)).Description);
