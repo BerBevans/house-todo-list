@@ -1,6 +1,6 @@
 ## Summary
 
-A signed-in house member can press "Undo" on a done job on `/` to bring it back to the open list, so a job marked done by accident isn't stuck. This is the second part of #7 (mark done is #7, refusing to edit a done job is #195). The issue also carries four small fixes to existing tests.
+A signed-in house member can press "Undo" on a done job on `/` to bring it back to the open list, so a job marked done by accident isn't stuck. This is the second part of #7 (mark done is #7, refusing to edit a done job is #195). The issue also carries test fixes to existing tests and one new test.
 
 ## Acceptance criteria
 
@@ -12,6 +12,7 @@ The rules these scenarios follow from:
 - An open job's row is as today: title, description, "Edit", "Mark done " + title (shown as "Done"), "Delete " + title. Nothing about open rows changes.
 - Undo changes the one job whose ID is the posted one and whose house is the signed-in member's house; the ID and the house are matched in the same statement, and the repository reports whether a row matched. Undoing a job that is already open is not an error: it matches, changes nothing and redirects as usual.
 - A successful undo redirects to `/` with no message.
+- The job ID is read only from the posted `job` field. An ID in the address (query string) never stands in for it.
 - A post with a valid anti-forgery token whose job doesn't exist, belongs to another house, or whose `job` field is missing, empty or not a valid GUID answers 404, the same in every case, and nothing changes. A post without a valid anti-forgery token answers 400 and changes nothing.
 
 ### 1. Bring a done job back
@@ -70,13 +71,15 @@ The rules these scenarios follow from:
 
 ### Test fixes
 
-These change tests only, and none is a fault in the page. They are required, but are not scenarios.
+These change tests and comments only, and none is a fault in the page. They are required, but are not scenarios.
 
 - **T1.** In `DeleteJobPageTests`, rename `TheDeleteButtonIsOnItsOwnLineAtLeast1RemBelowTheEditLink`, which now checks that Delete comes below the Done button, to say that (for example `TheDeleteButtonIsOnItsOwnLineAtLeast1RemBelowTheDoneButton`).
 - **T2.** In `JobStorageTests`, `AJobIsMarkedDoneOnlyThroughItsOwnHouseAndNoOtherJobChanges` gives its three jobs descriptions, so that a statement that wiped the description when marking done would fail.
 - **T3.** In `JobStorageTests`, a test deletes a done job through the real repository and reads back that it is gone, with the other jobs unchanged.
 - **T4.** In `DoneJobPageTests`, `OpenJobsComeFirstAndDoneJobsFollowUnderTheirOwnHeadingEachOldestFirst` uses titles whose alphabetical order differs from creation order within both groups, so sorting by title would fail it.
 - **T5.** In `DoneJobPageTests`, `PressingDoneMovesTheJobUnderDoneJobsWithNoControlsAndNoMessage` checks that a done row has no `a`, `button`, `form` or `input` element, which is now wrong. Change that assertion to expect exactly the Undo form (one form, its hidden `job` and token fields, one button) and nothing else, keep its check that no message is shown, and rename the test to say so (for example `PressingDoneMovesTheJobUnderDoneJobsWithOnlyAnUndoButtonAndNoMessage`).
+- **T6.** In `UndoJobPageTests`, add a test that a job ID in the address doesn't stand in for a missing `job` field: a post to `/?handler=undo&job=<the done job's ID>` with a valid anti-forgery token and no `job` field answers 404, and the job stays done. Follow `AnIdInTheAddressDoesNotMarkAJobWhenTheFieldIsMissing` in `DoneJobPageTests`.
+- **T7.** In `Index.cshtml.cs`, put back the space the change removed from the summary of `HouseOfMemberAsync`, so that it reads "The signed-in member's house. The membership gate has already refused…" and the line drops out of the diff.
 
 ## Out of scope
 
@@ -90,8 +93,8 @@ These change tests only, and none is a fault in the page. They are required, but
 ## Assumptions
 
 1. The button reads "Undo" with the accessible name "Undo " + title, as the issue says. *(Confirmed by the owner: it is in the issue's notes.)*
-2. The repository port gets `Task<bool> ReopenAsync(HouseId houseId, JobId jobId, CancellationToken)`, one `ExecuteUpdateAsync` setting `Done` to false, matching house and ID, true when a row matched. The handler `OnPostUndoAsync` calls it directly, as the done and delete handlers do. *(Unconfirmed: mirrors `MarkDoneAsync`; the name is my choice.)*
-3. The Undo button keeps the default form button spacing, with no extra top margin, since nothing sits below it that a stray tap could hit. It has class `job-undo`. *(Unconfirmed: the extra margin exists to separate Done from Delete, and a done row has neither.)*
+2. The repository port gets `Task<bool> ReopenAsync(HouseId houseId, JobId jobId, CancellationToken)`, one `ExecuteUpdateAsync` setting `Done` to false, matching house and ID, true when a row matched. The handler `OnPostUndoAsync` calls it directly, as the done and delete handlers do. *(Confirmed: built that way in the implementer's PR #202, and the owner raised no objection.)*
+3. The Undo button keeps the default form button spacing, with no extra top margin, since nothing sits below it that a stray tap could hit. It has class `job-undo`. *(Confirmed: built that way in PR #202, and the owner raised no objection.)*
 
 ## Open questions
 
@@ -99,14 +102,14 @@ None.
 
 ## Size
 
-About 230 changed lines: production 40 (logic and wiring), tests 180, test infrastructure 10, configuration and docs 0.
+About 295 changed lines: production 40 (logic and wiring), tests 245, test infrastructure 10, configuration and docs 0.
 
-Tests start from 20 lines for each of the 9 scenarios (180), less 20 because scenario 9 is covered by the existing gate walk, and less 20 because scenarios 3 and 5 are small and share setup with others (140), plus about 40 for the test fixes T1 to T5 and the descriptions and read-back checks in scenario 8. Production: port 3, adapter 4, handler 11, `Index.cshtml` Undo form 14, class and wiring 8. Test infrastructure is the fake's `ReopenAsync` (10).
+The implementer's PR #202 came to 283 changed lines before T6. T6 adds about 12 lines of test and T7 removes one line from the diff. This is above the 250 limit, so the outcome is `split` unless the owner approves one PR of up to 400 lines.
 
 ## Notes for the implementer
 
-- Fit what is on `main`: `IJobRepository` in Core, `JobRepository` in Adapters (`MarkDoneAsync` is the shape to copy), and `Index.cshtml` and `Index.cshtml.cs` in Web (`OnPostDoneAsync` is the shape for the handler: parse with `JobId.TryParse`, 404 on a bad ID or no match, otherwise `RedirectToPage()`). Take the parameter as `[FromForm] string? job`, which satisfies `TypedIdRules`. Keep it thin.
-- `docs/specs/7-mark-jobs-done.md` and `docs/specs/185-delete-a-job.md` are the patterns for the row forms, the `job` field, the 404 and 400 rules and the page tests. The page tests are in `DoneJobPageTests` (helpers `app.PressAsync`, `app.LoadButtonAsync`, `app.SubmitFormAsync`, `TestForms.FormsWithButton`); the storage tests in `JobStorageTests`.
+- Fit what is on `main`: `IJobRepository` in Core, `JobRepository` in Adapters (`MarkDoneAsync` is the shape to copy), and `Index.cshtml` and `Index.cshtml.cs` in Web (`OnPostDoneAsync` is the shape for the handler: parse with `JobId.TryParse`, 404 on a bad ID or no match, otherwise `RedirectToPage()`). Take the parameter as `[FromForm] string? job`, which satisfies `TypedIdRules` and keeps the address from supplying the ID. Keep it thin.
+- `docs/specs/7-mark-jobs-done.md` and `docs/specs/185-delete-a-job.md` are the patterns for the row forms, the `job` field, the 404 and 400 rules and the page tests. The page tests are in `DoneJobPageTests` (helpers `app.PressAsync`, `app.LoadButtonAsync`, `app.SubmitFormAsync`, `app.PostWithTokenFromAsync`, `TestForms.FormsWithButton`); the storage tests in `JobStorageTests`.
 - `FakeJobRepository` needs `ReopenAsync`, matching house and ID.
 - ADR 0005: every query is scoped to the house. Test storage in `HouseTodoList.IntegrationTests` with two jobs in house B so a statement that drops the ID can't pass, and give every job a description so a statement that wipes it fails.
 - No new endpoint is mapped and no package is needed, so `MembershipGateRules` covers the gate unchanged. Don't touch `.github/`, `Directory.*`, `.editorconfig` or the `*.ArchitectureTests` projects.
