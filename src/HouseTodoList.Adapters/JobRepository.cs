@@ -28,6 +28,11 @@ public sealed class JobRepository(HouseTodoListDbContext db) : IJobRepository
             .ExecuteUpdateAsync(set => set.SetProperty(j => j.Done, true), cancellationToken)
             .ConfigureAwait(false) > 0;
 
+    public async Task<bool> ReopenAsync(HouseId houseId, JobId jobId, CancellationToken cancellationToken = default) =>
+        await db.Jobs.Where(j => j.HouseId == houseId && j.Id == jobId)
+            .ExecuteUpdateAsync(set => set.SetProperty(j => j.Done, false), cancellationToken)
+            .ConfigureAwait(false) > 0;
+
     public async Task<bool> DeleteAsync(HouseId houseId, JobId jobId, CancellationToken cancellationToken = default) =>
         await db.Jobs.Where(j => j.HouseId == houseId && j.Id == jobId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false) > 0;
 }
