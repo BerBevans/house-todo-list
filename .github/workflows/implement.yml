@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: BerBevans/harness-poc/actions/implement@v0.32.0
+      - uses: BerBevans/harness-poc/actions/implement@v0.33.0
         with:
           owner-user-ids: 19948387
           factory-app-slugs: berbevans-factory-spec,berbevans-factory-implementer
@@ -44,7 +44,7 @@ jobs:
     permissions:
       actions: write # to delete the encrypted artifact
     steps:
-      - uses: BerBevans/harness-poc/actions/keep-transcript@v0.32.0
+      - uses: BerBevans/harness-poc/actions/keep-transcript@v0.33.0
         with:
           role: implement
           private-key: ${{ secrets.TRANSCRIPT_PRIVATE_KEY }}
