@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: BerBevans/harness-poc/actions/review@v0.31.0
+      - uses: BerBevans/harness-poc/actions/review@v0.32.0
         with:
           owner-user-ids: 19948387
           claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -40,7 +40,7 @@ jobs:
     permissions:
       actions: write # to delete the encrypted artifact
     steps:
-      - uses: BerBevans/harness-poc/actions/keep-transcript@v0.31.0
+      - uses: BerBevans/harness-poc/actions/keep-transcript@v0.32.0
         with:
           role: reviewer
           private-key: ${{ secrets.TRANSCRIPT_PRIVATE_KEY }}
