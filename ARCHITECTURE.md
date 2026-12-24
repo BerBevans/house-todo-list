@@ -41,7 +41,7 @@ The architecture tests in `HouseTodoList.ArchitectureTests` enforce these rules.
 
 One SQLite file on a Docker volume, with the ASP.NET Data Protection keys (for anti-forgery tokens) beside it.
 
-- Tables: `Houses` (one row, seeded), `Members` (house, email, role), `Jobs` (GUID id, house, title, description, done flag, created, completed and updated times).
+- Tables: `Houses` (one row, seeded), `Members` (house, email, role), `Jobs` (GUID id, house, title, description, done flag, created time).
 - Every row carries a `HouseId`, and every query is scoped to the signed-in member's house (ADR 0005).
 - Schema changes are EF Core migrations in `HouseTodoList.Adapters`, applied at startup.
 - Later features (areas, sub-tasks, statuses, priorities, links, assignment) arrive as additive migrations. Nothing is added for them in advance.
