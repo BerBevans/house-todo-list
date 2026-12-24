@@ -46,7 +46,8 @@ public sealed class DoneJobPageTests : IAsyncLifetime, IDisposable
         Assert.Equal(["Buy new bath"], TitlesIn(page, "open-jobs"));
         Assert.Equal(["Fix the leaking tap"], TitlesIn(page, "done-jobs"));
         Assert.DoesNotMatch("<(a|button|form|input)\\b", ListWithId(page, "done-jobs"));
-        Assert.DoesNotContain("role=\"alert\"", page, StringComparison.Ordinal);
+        Assert.Matches("<main>\\s*<h1>Jobs</h1>\\s*<form\\b", page);
+        Assert.Matches("</form>\\s*<ul class=\"jobs\" id=\"open-jobs\">", page);
     }
 
     [Fact]
@@ -144,7 +145,8 @@ public sealed class DoneJobPageTests : IAsyncLifetime, IDisposable
         Assert.Equal(HttpStatusCode.Found, response.StatusCode);
         Assert.Equal("/", response.Headers.Location?.OriginalString);
         Assert.Equal([tap with { Done = true }], await jobs.ListAsync(houseId));
-        Assert.DoesNotContain("role=\"alert\"", page, StringComparison.Ordinal);
+        Assert.Matches("<main>\\s*<h1>Jobs</h1>\\s*<form\\b", page);
+        Assert.Matches("</form>\\s*<p id=\"no-open-jobs\">", page);
     }
 
     [Theory]
