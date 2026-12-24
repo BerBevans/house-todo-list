@@ -48,7 +48,7 @@ public sealed class DeleteJobPageTests : IAsyncLifetime, IDisposable
         Assert.DoesNotContain("Fix the leaking tap", page, StringComparison.Ordinal);
         Assert.Contains("Buy new bath", page, StringComparison.Ordinal);
         Assert.Matches("<main>\\s*<h1>Jobs</h1>\\s*<form\\b", page);
-        Assert.Matches("</form>\\s*<ul class=\"jobs\">", page);
+        Assert.Matches("</form>\\s*<ul class=\"jobs\" id=\"open-jobs\">", page);
     }
 
     [Fact]
@@ -186,7 +186,7 @@ public sealed class DeleteJobPageTests : IAsyncLifetime, IDisposable
     {
         var page = await Load();
 
-        Assert.Matches("aria-label=\"Edit Fix the leaking tap\">Edit</a>\\s*<form[^>]*>\\s*<input[^>]*>\\s*<button type=\"submit\" class=\"job-delete\"", page);
+        Assert.Matches(">Done</button>\\s*(<input[^>]*>\\s*)?</form>\\s*<form[^>]*>\\s*<input[^>]*>\\s*<button type=\"submit\" class=\"job-delete\"", page);
         Assert.Matches(@"form label, form input, form textarea, form button \{ display: block;", page);
         Assert.Contains("form button { min-height: 44px;", page, StringComparison.Ordinal);
         Assert.Contains(".job-delete { margin-top: 1rem; }", page, StringComparison.Ordinal);

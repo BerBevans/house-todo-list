@@ -153,7 +153,62 @@ public sealed class JobStorageTests : IDisposable
             (await jobs.ListAsync(houseId).ConfigureAwait(false), (await db.Database.GetAppliedMigrationsAsync().ConfigureAwait(false)).Count())).ConfigureAwait(true);
 
         Assert.Equal([added], listed);
-        Assert.Equal(4, migrations);
+        Assert.Equal(5, migrations);
+    }
+
+    [Fact]
+    public async Task AJobStoredBeforeTheDoneColumnIsOpen()
+    {
+        await provider.DisposeAsync().ConfigureAwait(true);
+        File.Delete(DatabasePath);
+        const string OldJobGuidText = "9B2D8C1A-7E64-4D0B-8F35-1A6C4E9D2B70";
+        const string HouseGuidText = "3F6C1B52-0A7D-4E8B-9C21-5D4E7A8B9C10";
+        var options = new DbContextOptionsBuilder<HouseTodoListDbContext>()
+            .UseSqlite(new SqliteConnectionStringBuilder { DataSource = DatabasePath, Pooling = false }.ToString()).Options;
+        using (var db = new HouseTodoListDbContext(options))
+        {
+            await db.GetService<IMigrator>().MigrateAsync("20261220173338_AddJobDescription").ConfigureAwait(true);
+            await db.Database.ExecuteSqlRawAsync($"INSERT INTO Houses (Id, Name) VALUES ('{HouseGuidText}', 'Number 12')").ConfigureAwait(true);
+            await db.Database.ExecuteSqlRawAsync(
+                $"INSERT INTO Jobs (Id, HouseId, Title, Created) VALUES ('{OldJobGuidText}', '{HouseGuidText}', 'Old job', 1)").ConfigureAwait(true);
+        }
+
+        provider = Start();
+        var listed = await RunAsync((_, jobs) => jobs.ListAsync(new HouseId(Guid.Parse(HouseGuidText)))).ConfigureAwait(true);
+
+        Assert.False(Assert.Single(listed).Done);
+    }
+
+    [Fact]
+    public async Task AJobIsMarkedDoneOnlyThroughItsOwnHouseAndNoOtherJobChanges()
+    {
+        var houseB = HouseId.New();
+        var inA = new Job(JobId.New(), houseId, "in A", DateTimeOffset.UnixEpoch);
+        var first = new Job(JobId.New(), houseB, "B1", DateTimeOffset.UnixEpoch);
+        var second = new Job(JobId.New(), houseB, "B2", DateTimeOffset.UnixEpoch.AddHours(1));
+        await RunAsync(async (db, jobs) =>
+        {
+            db.Houses.Add(new House(houseB, "Next door"));
+            await db.SaveChangesAsync().ConfigureAwait(false);
+            await jobs.AddAsync(inA).ConfigureAwait(false);
+            await jobs.AddAsync(first).ConfigureAwait(false);
+            await jobs.AddAsync(second).ConfigureAwait(false);
+            return 0;
+        }).ConfigureAwait(true);
+        Task<Job[]> StoredAsync() => RunAsync<Job[]>(async (_, jobs) =>
+            [.. await jobs.ListAsync(houseId).ConfigureAwait(false), .. await jobs.ListAsync(houseB).ConfigureAwait(false)]);
+
+        var refused = await RunAsync((_, jobs) => jobs.MarkDoneAsync(houseId, first.Id)).ConfigureAwait(true);
+        var afterRefusal = await StoredAsync().ConfigureAwait(true);
+        var marked = await RunAsync((_, jobs) => jobs.MarkDoneAsync(houseB, first.Id)).ConfigureAwait(true);
+        var markedAgain = await RunAsync((_, jobs) => jobs.MarkDoneAsync(houseB, first.Id)).ConfigureAwait(true);
+        var afterMarking = await StoredAsync().ConfigureAwait(true);
+
+        Assert.False(refused);
+        Assert.Equal([inA, first, second], afterRefusal);
+        Assert.True(marked);
+        Assert.True(markedAgain);
+        Assert.Equal([inA, first with { Done = true }, second], afterMarking);
     }
 
     [Fact]
