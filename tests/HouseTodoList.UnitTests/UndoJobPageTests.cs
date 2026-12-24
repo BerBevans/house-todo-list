@@ -159,6 +159,15 @@ public sealed class UndoJobPageTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task AnIdInTheAddressDoesNotReopenAJobWhenTheFieldIsMissing()
+    {
+        using var response = await app.PostWithTokenFromAsync("/", $"{UndoPath}&job={tap.Id.Value}", []);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal([tap], await jobs.ListAsync(houseId));
+    }
+
+    [Fact]
     public async Task UndoingAnotherHousesJobIsNotFoundAndItStaysDone()
     {
         var theirs = new Job(JobId.New(), HouseId.New(), "Neighbours job", AccessApp.Now, Done: true);
