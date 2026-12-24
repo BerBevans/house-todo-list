@@ -183,9 +183,9 @@ public sealed class JobStorageTests : IDisposable
     public async Task AJobIsMarkedDoneOnlyThroughItsOwnHouseAndNoOtherJobChanges()
     {
         var houseB = HouseId.New();
-        var inA = new Job(JobId.New(), houseId, "in A", DateTimeOffset.UnixEpoch);
-        var first = new Job(JobId.New(), houseB, "B1", DateTimeOffset.UnixEpoch);
-        var second = new Job(JobId.New(), houseB, "B2", DateTimeOffset.UnixEpoch.AddHours(1));
+        var inA = new Job(JobId.New(), houseId, "in A", DateTimeOffset.UnixEpoch, "note A");
+        var first = new Job(JobId.New(), houseB, "B1", DateTimeOffset.UnixEpoch, "note B1");
+        var second = new Job(JobId.New(), houseB, "B2", DateTimeOffset.UnixEpoch.AddHours(1), "note B2");
         await RunAsync(async (db, jobs) =>
         {
             db.Houses.Add(new House(houseB, "Next door"));
@@ -387,6 +387,53 @@ public sealed class JobStorageTests : IDisposable
         Assert.Equal([inA, first, second], afterRefusal);
         Assert.True(deleted);
         Assert.Equal([inA, second], afterDelete);
+    }
+
+    [Fact]
+    public async Task AJobIsReopenedOnlyThroughItsOwnHouseAndOnlyItsStateChanges()
+    {
+        var houseB = HouseId.New();
+        var inA = new Job(JobId.New(), houseId, "in A", DateTimeOffset.UnixEpoch.AddHours(1), "note A", Done: true);
+        var first = new Job(JobId.New(), houseB, "B1", DateTimeOffset.UnixEpoch.AddHours(2), "note B1", Done: true);
+        var second = new Job(JobId.New(), houseB, "B2", DateTimeOffset.UnixEpoch.AddHours(3), "note B2", Done: true);
+        await RunAsync(async (db, jobs) =>
+        {
+            db.Houses.Add(new House(houseB, "Next door"));
+            await db.SaveChangesAsync().ConfigureAwait(false);
+            await jobs.AddAsync(inA).ConfigureAwait(false);
+            await jobs.AddAsync(first).ConfigureAwait(false);
+            await jobs.AddAsync(second).ConfigureAwait(false);
+            return 0;
+        }).ConfigureAwait(true);
+        Task<Job[]> StoredAsync() => RunAsync<Job[]>(async (_, jobs) =>
+            [.. await jobs.ListAsync(houseId).ConfigureAwait(false), .. await jobs.ListAsync(houseB).ConfigureAwait(false)]);
+
+        var refused = await RunAsync((_, jobs) => jobs.ReopenAsync(houseId, first.Id)).ConfigureAwait(true);
+        var afterRefusal = await StoredAsync().ConfigureAwait(true);
+        var reopened = await RunAsync((_, jobs) => jobs.ReopenAsync(houseB, first.Id)).ConfigureAwait(true);
+        var reopenedAgain = await RunAsync((_, jobs) => jobs.ReopenAsync(houseB, first.Id)).ConfigureAwait(true);
+        var afterReopening = await StoredAsync().ConfigureAwait(true);
+
+        Assert.False(refused);
+        Assert.Equal([inA, first, second], afterRefusal);
+        Assert.True(reopened);
+        Assert.True(reopenedAgain);
+        Assert.Equal([inA, first with { Done = false }, second], afterReopening);
+    }
+
+    [Fact]
+    public async Task ADoneJobCanBeDeletedAndTheOtherJobsAreUnchanged()
+    {
+        var done = new Job(JobId.New(), houseId, "done", DateTimeOffset.UnixEpoch, "done note", Done: true);
+        var otherDone = new Job(JobId.New(), houseId, "other done", DateTimeOffset.UnixEpoch.AddHours(1), "other note", Done: true);
+        var open = new Job(JobId.New(), houseId, "open", DateTimeOffset.UnixEpoch.AddHours(2), "open note");
+        await AddAndListAsync(done, otherDone, open).ConfigureAwait(true);
+
+        var deleted = await RunAsync((_, jobs) => jobs.DeleteAsync(houseId, done.Id)).ConfigureAwait(true);
+        var stored = await RunAsync((_, jobs) => jobs.ListAsync(houseId)).ConfigureAwait(true);
+
+        Assert.True(deleted);
+        Assert.Equal([otherDone, open], stored);
     }
 
     private Job At(DateTimeOffset created, string title) => new(JobId.New(), houseId, title, created);

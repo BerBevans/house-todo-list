@@ -70,6 +70,20 @@ internal sealed class FakeJobRepository : IJobRepository
         }
     }
 
+    public Task<bool> ReopenAsync(HouseId houseId, JobId jobId, CancellationToken cancellationToken = default)
+    {
+        lock (jobs)
+        {
+            var index = jobs.FindIndex(j => j.HouseId == houseId && j.Id == jobId);
+            if (index >= 0)
+            {
+                jobs[index] = jobs[index] with { Done = false };
+            }
+
+            return Task.FromResult(index >= 0);
+        }
+    }
+
     public Task<bool> DeleteAsync(HouseId houseId, JobId jobId, CancellationToken cancellationToken = default)
     {
         lock (jobs)

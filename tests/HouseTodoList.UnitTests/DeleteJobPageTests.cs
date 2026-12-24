@@ -182,7 +182,7 @@ public sealed class DeleteJobPageTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
-    public async Task TheDeleteButtonIsOnItsOwnLineAtLeast1RemBelowTheEditLink()
+    public async Task TheDeleteButtonIsOnItsOwnLineAtLeast1RemBelowTheDoneButton()
     {
         var page = await Load();
 

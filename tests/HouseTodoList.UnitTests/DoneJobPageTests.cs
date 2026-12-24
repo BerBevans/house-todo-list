@@ -33,7 +33,7 @@ public sealed class DoneJobPageTests : IAsyncLifetime, IDisposable
     public void Dispose() => app.Dispose();
 
     [Fact]
-    public async Task PressingDoneMovesTheJobUnderDoneJobsWithNoControlsAndNoMessage()
+    public async Task PressingDoneMovesTheJobUnderDoneJobsWithOnlyAnUndoButtonAndNoMessage()
     {
         var bath = await Add("Buy new bath", -2);
 
@@ -45,7 +45,10 @@ public sealed class DoneJobPageTests : IAsyncLifetime, IDisposable
         Assert.Equal([tap with { Done = true }, bath], await jobs.ListAsync(houseId));
         Assert.Equal(["Buy new bath"], TitlesIn(page, "open-jobs"));
         Assert.Equal(["Fix the leaking tap"], TitlesIn(page, "done-jobs"));
-        Assert.DoesNotMatch("<(a|button|form|input)\\b", ListWithId(page, "done-jobs"));
+        var done = ListWithId(page, "done-jobs");
+        Assert.Equal(["<form", "<input", "<button", "<input"], Regex.Matches(done, "<(a|button|form|input)\\b").Select(element => element.Value));
+        var undo = Assert.Single(TestForms.FormsWithButton(done, "Undo Fix the leaking tap"));
+        Assert.Equal(["job", TestForms.TokenField], undo.Hidden.Select(field => field.Key));
         Assert.Matches("<main>\\s*<h1>Jobs</h1>\\s*<form\\b", page);
         Assert.Matches("</form>\\s*<ul class=\"jobs\" id=\"open-jobs\">", page);
     }
@@ -54,15 +57,15 @@ public sealed class DoneJobPageTests : IAsyncLifetime, IDisposable
     public async Task OpenJobsComeFirstAndDoneJobsFollowUnderTheirOwnHeadingEachOldestFirst()
     {
         jobs.Remove(tap.Id);
-        await Add("A", -4, done: true, description: "Washer is worn.");
-        await Add("B", -3);
-        await Add("C", -2, done: true);
-        await Add("D", -1);
+        await Add("Sweep yard", -4, done: true, description: "Washer is worn.");
+        await Add("Paint hall", -3);
+        await Add("Clean oven", -2, done: true);
+        await Add("Mend gutter", -1);
 
         var page = await Load();
 
-        Assert.Equal(["B", "D"], TitlesIn(page, "open-jobs"));
-        Assert.Equal(["A", "C"], TitlesIn(page, "done-jobs"));
+        Assert.Equal(["Paint hall", "Mend gutter"], TitlesIn(page, "open-jobs"));
+        Assert.Equal(["Sweep yard", "Clean oven"], TitlesIn(page, "done-jobs"));
         Assert.Matches("</ul>\\s*<h2 id=\"done-heading\">Done jobs</h2>\\s*<ul class=\"jobs\" id=\"done-jobs\">", page);
         Assert.Contains("<div class=\"job-description\">Washer is worn.</div>", ListWithId(page, "done-jobs"), StringComparison.Ordinal);
     }

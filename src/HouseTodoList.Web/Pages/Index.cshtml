@@ -65,6 +65,10 @@ else
                     {
                         <div class="job-description">@job.Description</div>
                     }
+                    <form method="post" asp-page-handler="undo">
+                        <input type="hidden" name="job" value="@job.Id.Value">
+                        <button type="submit" class="job-undo" aria-label="Undo @job.Title">Undo</button>
+                    </form>
                 </li>
             }
         </ul>
