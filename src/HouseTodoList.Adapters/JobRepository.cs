@@ -19,7 +19,7 @@ public sealed class JobRepository(HouseTodoListDbContext db) : IJobRepository
         await db.Jobs.AsNoTracking().SingleOrDefaultAsync(j => j.HouseId == houseId && j.Id == jobId, cancellationToken).ConfigureAwait(false);
 
     public async Task<bool> UpdateAsync(HouseId houseId, JobId jobId, string title, string? description, CancellationToken cancellationToken = default) =>
-        await db.Jobs.Where(j => j.HouseId == houseId && j.Id == jobId)
+        await db.Jobs.Where(j => j.HouseId == houseId && j.Id == jobId && !j.Done)
             .ExecuteUpdateAsync(set => set.SetProperty(j => j.Title, title).SetProperty(j => j.Description, description), cancellationToken)
             .ConfigureAwait(false) > 0;
 

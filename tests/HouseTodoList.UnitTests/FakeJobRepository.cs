@@ -19,6 +19,9 @@ internal sealed class FakeJobRepository : IJobRepository
     /// <summary>When true, a job is removed as soon as it has been found, so a later update matches nothing.</summary>
     internal bool RemoveWhenFound { get; set; }
 
+    /// <summary>When true, a job is marked done as soon as it has been found, so a later update finds it no longer open.</summary>
+    internal bool MarkDoneWhenFound { get; set; }
+
     /// <summary>Removes a job of any house, for a test to take one away behind the page's back.</summary>
     internal void Remove(JobId jobId)
     {
@@ -38,6 +41,11 @@ internal sealed class FakeJobRepository : IJobRepository
                 Remove(jobId);
             }
 
+            if (MarkDoneWhenFound && found is not null)
+            {
+                jobs[jobs.IndexOf(found)] = found with { Done = true };
+            }
+
             return Task.FromResult(found);
         }
     }
@@ -46,7 +54,7 @@ internal sealed class FakeJobRepository : IJobRepository
     {
         lock (jobs)
         {
-            var index = jobs.FindIndex(j => j.HouseId == houseId && j.Id == jobId);
+            var index = jobs.FindIndex(j => j.HouseId == houseId && j.Id == jobId && !j.Done);
             if (index >= 0)
             {
                 jobs[index] = jobs[index] with { Title = title, Description = description };
