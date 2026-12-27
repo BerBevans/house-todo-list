@@ -201,6 +201,7 @@ public sealed class EditJobPageTests : IAsyncLifetime, IDisposable
     [InlineData(201, 0)]
     [InlineData(4, 2001)]
     [InlineData(0, 2001)]
+    [InlineData(201, 2001)]
     public async Task SavingADoneJobIsRefusedWhateverWasTypedAndTheJobIsAsItWas(int titleLength, int descriptionLength)
     {
         await jobs.MarkDoneAsync(houseId, tap.Id);
