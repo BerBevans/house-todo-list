@@ -18,6 +18,9 @@ public interface IJobRepository
     /// <summary>Marks the house's job with this ID done, whether or not it already is. False when the house has none.</summary>
     Task<bool> MarkDoneAsync(HouseId houseId, JobId jobId, CancellationToken cancellationToken = default);
 
+    /// <summary>Makes the house's job with this ID open, whether or not it already is. False when the house has none.</summary>
+    Task<bool> ReopenAsync(HouseId houseId, JobId jobId, CancellationToken cancellationToken = default);
+
     /// <summary>Deletes the house's job with this ID. False when the house has none.</summary>
     Task<bool> DeleteAsync(HouseId houseId, JobId jobId, CancellationToken cancellationToken = default);
 }
