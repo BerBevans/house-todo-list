@@ -180,19 +180,93 @@ public sealed class EditJobPageTests : IAsyncLifetime, IDisposable
         Assert.Contains("<a class=\"cancel\" href=\"/\">Cancel</a>", page, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task OpeningADoneJobIsRefusedWithAMessageALinkToTheListAndNoForm()
+    {
+        await jobs.MarkDoneAsync(houseId, tap.Id);
+
+        using var response = await app.SendWithTokenAsync(PathOf(tap.Id), app.Token());
+        var page = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Contains("<h1>Edit job</h1>", page, StringComparison.Ordinal);
+        Assert.Contains("<p id=\"job-done\" class=\"error\" role=\"alert\">This job is done. Bring it back from the list to edit it.</p>", page, StringComparison.Ordinal);
+        Assert.Contains("<a class=\"cancel\" href=\"/\">Back to the list</a>", page, StringComparison.Ordinal);
+        Assert.All(["<form", "<input", "<textarea", "<label", "<button", ">Cancel<"], absent => Assert.DoesNotContain(absent, page, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(4, 4)]
+    [InlineData(0, 0)]
+    [InlineData(201, 0)]
+    [InlineData(4, 2001)]
+    [InlineData(0, 2001)]
+    [InlineData(201, 2001)]
+    public async Task SavingADoneJobIsRefusedWhateverWasTypedAndTheJobIsAsItWas(int titleLength, int descriptionLength)
+    {
+        await jobs.MarkDoneAsync(houseId, tap.Id);
+
+        using var response = await app.PostWithTokenFromAsync("/", PathOf(tap.Id), Fields(new string('b', titleLength), new string('d', descriptionLength)));
+
+        await AssertRefusedSave(response);
+        Assert.Equal(tap with { Done = true }, await Stored());
+    }
+
+    [Fact]
+    public async Task SavingAJobMarkedDoneSinceThePageWasOpenedIsRefusedAndKeepsTheOldText()
+    {
+        var token = app.Token();
+        var antiforgery = TestForms.TokenIn(await Load(PathOf(tap.Id), token));
+        await jobs.MarkDoneAsync(houseId, tap.Id);
+
+        using var response = await PostOpened("Mend the tap", antiforgery, token);
+
+        await AssertRefusedSave(response);
+        Assert.Equal(tap with { Done = true }, await Stored());
+    }
+
+    [Fact]
+    public async Task AJobMarkedDoneBetweenTheFindAndTheUpdateIsRefusedAndNothingIsStored()
+    {
+        jobs.MarkDoneWhenFound = true;
+
+        using var response = await app.PostWithTokenFromAsync("/", PathOf(tap.Id), Fields("Mend the tap", ""));
+
+        await AssertRefusedSave(response);
+        Assert.Equal(tap with { Done = true }, await Stored());
+    }
+
+    [Fact]
+    public async Task AJobBroughtBackCanBeEditedAgain()
+    {
+        await jobs.MarkDoneAsync(houseId, tap.Id);
+        await jobs.ReopenAsync(houseId, tap.Id);
+
+        var page = await Load(PathOf(tap.Id));
+        using var response = await Save(tap.Id, "Mend the tap", "New washer bought");
+
+        Assert.Matches("<input id=\"Title\"[^>]*value=\"Fix the leaking tap\"", page);
+        Assert.Matches("<button type=\"submit\">Save changes</button>", page);
+        Assert.DoesNotContain("id=\"job-done\"", page, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Found, response.StatusCode);
+        Assert.Equal("/", response.Headers.Location?.OriginalString);
+        Assert.Equal(tap with { Title = "Mend the tap", Description = "New washer bought" }, await Stored());
+    }
+
     [Theory]
     [InlineData("missing")]
     [InlineData("another house")]
+    [InlineData("another house, done")]
     [InlineData("abc")]
     public async Task AJobTheHouseDoesNotHaveIsNotFoundAndNothingIsStored(string which)
     {
-        var theirs = new Job(JobId.New(), HouseId.New(), "Neighbours job", AccessApp.Now);
+        var theirs = new Job(JobId.New(), HouseId.New(), "Neighbours job", AccessApp.Now, Done: which == "another house, done");
         await jobs.AddAsync(theirs);
         var path = which switch
         {
             "missing" => PathOf(JobId.New()),
-            "another house" => PathOf(theirs.Id),
-            _ => "/jobs/abc/edit",
+            "abc" => "/jobs/abc/edit",
+            _ => PathOf(theirs.Id),
         };
 
         using var opened = await app.SendWithTokenAsync(path, app.Token());
@@ -229,9 +303,16 @@ public sealed class EditJobPageTests : IAsyncLifetime, IDisposable
         Assert.Empty(await jobs.ListAsync(houseId));
     }
 
-    [Fact]
-    public async Task SomeoneWhoIsNotAMemberCanNeitherOpenNorSaveTheEditPage()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SomeoneWhoIsNotAMemberCanNeitherOpenNorSaveTheEditPage(bool done)
     {
+        if (done)
+        {
+            await jobs.MarkDoneAsync(houseId, tap.Id);
+        }
+
         var token = app.Token(email: "stranger@example.com");
         using var post = new HttpRequestMessage(HttpMethod.Post, new Uri(PathOf(tap.Id), UriKind.Relative)) { Content = new FormUrlEncodedContent(Fields("Mine now", "")) };
         post.Headers.Add("Cf-Access-Jwt-Assertion", token);
@@ -241,7 +322,7 @@ public sealed class EditJobPageTests : IAsyncLifetime, IDisposable
 
         Assert.Equal(HttpStatusCode.Forbidden, opened.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, saved.StatusCode);
-        Assert.Equal(tap, await Stored());
+        Assert.Equal(tap with { Done = done }, await Stored());
     }
 
     [Theory]
@@ -290,6 +371,30 @@ public sealed class EditJobPageTests : IAsyncLifetime, IDisposable
         Assert.Contains("form button { min-height: 44px;", edit, StringComparison.Ordinal);
         Assert.Contains("form label, form input, form textarea, form button { display: block; box-sizing: border-box; font-size: 1rem; }", edit, StringComparison.Ordinal);
         Assert.Contains(".job-title { overflow-wrap: anywhere; }", list, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("not-the-token")]
+    public async Task APostToADoneJobWithoutAValidAntiForgeryTokenIsABadRequest(string? antiforgery)
+    {
+        await jobs.MarkDoneAsync(houseId, tap.Id);
+        KeyValuePair<string, string>[] forged = antiforgery is null ? [] : [new(TestForms.TokenField, antiforgery)];
+        using var post = new HttpRequestMessage(HttpMethod.Post, new Uri(PathOf(tap.Id), UriKind.Relative)) { Content = new FormUrlEncodedContent([.. Fields("Mine now", ""), .. forged]) };
+        post.Headers.Add("Cf-Access-Jwt-Assertion", app.Token());
+
+        using var response = await app.SendAsync(post);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(tap with { Done = true }, await Stored());
+    }
+
+    private static async Task AssertRefusedSave(HttpResponseMessage response)
+    {
+        var page = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Contains("<p id=\"job-done\" class=\"error\" role=\"alert\">This job is done. Bring it back from the list to edit it. Nothing was saved.</p>", page, StringComparison.Ordinal);
+        Assert.All(["<form", "-error\"", "Enter a title.", "characters or fewer"], absent => Assert.DoesNotContain(absent, page, StringComparison.Ordinal));
     }
 
     private static string PathOf(JobId jobId) => $"/jobs/{jobId.Value}/edit";

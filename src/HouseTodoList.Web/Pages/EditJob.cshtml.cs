@@ -27,6 +27,11 @@ internal sealed class EditJobModel(HouseMembership membership, IJobRepository jo
     /// <summary>Why the last save was refused because of the description, or null.</summary>
     public string? DescriptionMessage { get; private set; }
 
+    /// <summary>Why the job can't be edited because it is done, or null. The page shows no form when this is set.</summary>
+    public string? DoneMessage { get; private set; }
+
+    private const string JobIsDone = "This job is done. Bring it back from the list to edit it.";
+
     public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
     {
         if (!TryReadJobId(out var jobId))
@@ -38,6 +43,11 @@ internal sealed class EditJobModel(HouseMembership membership, IJobRepository jo
         if (job is null)
         {
             return NotFound();
+        }
+
+        if (job.Done)
+        {
+            return Refuse(JobIsDone);
         }
 
         Title = job.Title;
@@ -59,6 +69,11 @@ internal sealed class EditJobModel(HouseMembership membership, IJobRepository jo
             return NotFound();
         }
 
+        if (result.Done)
+        {
+            return Refuse($"{JobIsDone} Nothing was saved.");
+        }
+
         if (result.Problems.Count == 0)
         {
             return RedirectToPage("/Index");
@@ -66,6 +81,13 @@ internal sealed class EditJobModel(HouseMembership membership, IJobRepository jo
 
         TitleMessage = JobMessages.ForTitle(result.Problems);
         DescriptionMessage = JobMessages.ForDescription(result.Problems);
+        return Page();
+    }
+
+    private PageResult Refuse(string message)
+    {
+        DoneMessage = message;
+        Response.StatusCode = StatusCodes.Status409Conflict;
         return Page();
     }
 

@@ -436,6 +436,34 @@ public sealed class JobStorageTests : IDisposable
         Assert.Equal([otherDone, open], stored);
     }
 
+    [Fact]
+    public async Task AnUpdateChangesOnlyAnOpenJobOfTheGivenHouse()
+    {
+        var houseB = HouseId.New();
+        var open = new Job(JobId.New(), houseId, "open in A", DateTimeOffset.UnixEpoch.AddHours(1), "note open");
+        var done = new Job(JobId.New(), houseId, "done in A", DateTimeOffset.UnixEpoch.AddHours(2), "note done", Done: true);
+        var theirs = new Job(JobId.New(), houseB, "open in B", DateTimeOffset.UnixEpoch.AddHours(3), "note B");
+
+        var (openMatched, doneMatched, theirsMatched, stored) = await RunAsync(async (db, jobs) =>
+        {
+            db.Houses.Add(new House(houseB, "Next door"));
+            await db.SaveChangesAsync().ConfigureAwait(false);
+            await jobs.AddAsync(open).ConfigureAwait(false);
+            await jobs.AddAsync(done).ConfigureAwait(false);
+            await jobs.AddAsync(theirs).ConfigureAwait(false);
+            return (
+                await jobs.UpdateAsync(houseId, open.Id, "new title", "new note").ConfigureAwait(false),
+                await jobs.UpdateAsync(houseId, done.Id, "new title", "new note").ConfigureAwait(false),
+                await jobs.UpdateAsync(houseId, theirs.Id, "new title", "new note").ConfigureAwait(false),
+                (Job[])[.. await jobs.ListAsync(houseId).ConfigureAwait(false), .. await jobs.ListAsync(houseB).ConfigureAwait(false)]);
+        }).ConfigureAwait(true);
+
+        Assert.True(openMatched);
+        Assert.False(doneMatched);
+        Assert.False(theirsMatched);
+        Assert.Equal([open with { Title = "new title", Description = "new note" }, done, theirs], stored);
+    }
+
     private Job At(DateTimeOffset created, string title) => new(JobId.New(), houseId, title, created);
 
     private Task<IReadOnlyList<Job>> AddAndListAsync(params Job[] toAdd) =>
