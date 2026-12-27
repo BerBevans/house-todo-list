@@ -66,7 +66,7 @@ public sealed class DoneJobPageTests : IAsyncLifetime, IDisposable
 
         Assert.Equal(["Paint hall", "Mend gutter"], TitlesIn(page, "open-jobs"));
         Assert.Equal(["Sweep yard", "Clean oven"], TitlesIn(page, "done-jobs"));
-        Assert.Matches("</ul>\\s*<h2 id=\"done-heading\">Done jobs</h2>\\s*<ul class=\"jobs\" id=\"done-jobs\">", page);
+        Assert.Matches("</ul>\\s*<h2 id=\"done-heading\">Done jobs</h2>\\s*<form[^>]*handler=ClearDone\">(?:(?!</form>).)*</form>\\s*<ul class=\"jobs\" id=\"done-jobs\">", page.ReplaceLineEndings(" "));
         Assert.Contains("<div class=\"job-description\">Washer is worn.</div>", ListWithId(page, "done-jobs"), StringComparison.Ordinal);
     }
 

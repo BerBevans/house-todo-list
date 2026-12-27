@@ -464,6 +464,41 @@ public sealed class JobStorageTests : IDisposable
         Assert.Equal([open with { Title = "new title", Description = "new note" }, done, theirs], stored);
     }
 
+    [Fact]
+    public async Task ClearingDeletesOnlyTheDoneJobsOfTheGivenHouse()
+    {
+        var houseB = HouseId.New();
+        var openInA = new Job(JobId.New(), houseId, "open in A", DateTimeOffset.UnixEpoch.AddHours(1), "note open");
+        var doneInA = new Job(JobId.New(), houseId, "done in A", DateTimeOffset.UnixEpoch.AddHours(2), "note done", Done: true);
+        var b1 = new Job(JobId.New(), houseB, "B1", DateTimeOffset.UnixEpoch.AddHours(3), "note B1", Done: true);
+        var b2 = new Job(JobId.New(), houseB, "B2", DateTimeOffset.UnixEpoch.AddHours(4), "note B2", Done: true);
+        var b3 = new Job(JobId.New(), houseB, "B3", DateTimeOffset.UnixEpoch.AddHours(5), "note B3");
+        var b4 = new Job(JobId.New(), houseB, "B4", DateTimeOffset.UnixEpoch.AddHours(6), "note B4");
+        await RunAsync(async (db, jobs) =>
+        {
+            db.Houses.Add(new House(houseB, "Next door"));
+            await db.SaveChangesAsync().ConfigureAwait(false);
+            foreach (var job in new[] { openInA, doneInA, b1, b2, b3, b4 })
+            {
+                await jobs.AddAsync(job).ConfigureAwait(false);
+            }
+
+            return 0;
+        }).ConfigureAwait(true);
+        Task<Job[]> StoredAsync() => RunAsync<Job[]>(async (_, jobs) =>
+            [.. await jobs.ListAsync(houseId).ConfigureAwait(false), .. await jobs.ListAsync(houseB).ConfigureAwait(false)]);
+
+        var cleared = await RunAsync((_, jobs) => jobs.ClearDoneAsync(houseB)).ConfigureAwait(true);
+        var afterClearing = await StoredAsync().ConfigureAwait(true);
+        var clearedAgain = await RunAsync((_, jobs) => jobs.ClearDoneAsync(houseB)).ConfigureAwait(true);
+        var afterClearingAgain = await StoredAsync().ConfigureAwait(true);
+
+        Assert.Equal(2, cleared);
+        Assert.Equal([openInA, doneInA, b3, b4], afterClearing);
+        Assert.Equal(0, clearedAgain);
+        Assert.Equal([openInA, doneInA, b3, b4], afterClearingAgain);
+    }
+
     private Job At(DateTimeOffset created, string title) => new(JobId.New(), houseId, title, created);
 
     private Task<IReadOnlyList<Job>> AddAndListAsync(params Job[] toAdd) =>

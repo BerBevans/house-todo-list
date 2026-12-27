@@ -23,4 +23,7 @@ public interface IJobRepository
 
     /// <summary>Deletes the house's job with this ID. False when the house has none.</summary>
     Task<bool> DeleteAsync(HouseId houseId, JobId jobId, CancellationToken cancellationToken = default);
+
+    /// <summary>Deletes every done job of the house, and says how many there were.</summary>
+    Task<int> ClearDoneAsync(HouseId houseId, CancellationToken cancellationToken = default);
 }

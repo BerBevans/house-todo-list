@@ -35,4 +35,7 @@ public sealed class JobRepository(HouseTodoListDbContext db) : IJobRepository
 
     public async Task<bool> DeleteAsync(HouseId houseId, JobId jobId, CancellationToken cancellationToken = default) =>
         await db.Jobs.Where(j => j.HouseId == houseId && j.Id == jobId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false) > 0;
+
+    public async Task<int> ClearDoneAsync(HouseId houseId, CancellationToken cancellationToken = default) =>
+        await db.Jobs.Where(j => j.HouseId == houseId && j.Done).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
 }
