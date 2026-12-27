@@ -20,6 +20,7 @@ We've bought an older house that needs a lot of work, and the jobs are hard to k
 - A user can edit a job's title and description.
 - A user can mark a job done, and undo that.
 - A user can delete a job.
+- A user can clear all the done jobs at once, which deletes them for good.
 - A job added or changed by one owner shows for the other when they next load or refresh the list.
 
 ### Later
