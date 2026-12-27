@@ -26,7 +26,8 @@ internal static partial class TestForms
     [GeneratedRegex(""""<form\b[^>]*?\baction="([^"]*)"[^>]*>(.*?)</form>"""", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
     private static partial Regex Form();
 
-    [GeneratedRegex(""""<button\b[^>]*?\baria-label="([^"]*)"""", RegexOptions.IgnoreCase)]
+    // The name is the aria-label when there is one, and the button's text otherwise.
+    [GeneratedRegex(""""<button\b(?:[^>]*?\baria-label="(?<name>[^"]*)"[^>]*>|(?![^>]*\baria-label=)[^>]*>(?<name>[^<]*)</button>)"""", RegexOptions.IgnoreCase)]
     private static partial Regex ButtonName();
 
     [GeneratedRegex(""""<input\b(?=[^>]*\btype="hidden")(?=[^>]*\bname="([^"]*)")(?=[^>]*\bvalue="([^"]*)")[^>]*>"""", RegexOptions.IgnoreCase)]
@@ -35,7 +36,7 @@ internal static partial class TestForms
     /// <summary>The action and hidden fields of each form holding a button with this accessible name, from the top of the page.</summary>
     internal static IReadOnlyList<(string Action, IReadOnlyList<KeyValuePair<string, string>> Hidden)> FormsWithButton(string html, string buttonName) =>
         [.. Form().Matches(html)
-            .Where(form => ButtonName().Matches(form.Groups[2].Value).Any(button => WebUtility.HtmlDecode(button.Groups[1].Value) == buttonName))
+            .Where(form => ButtonName().Matches(form.Groups[2].Value).Any(button => WebUtility.HtmlDecode(button.Groups["name"].Value) == buttonName))
             .Select(form => (
                 WebUtility.HtmlDecode(form.Groups[1].Value),
                 (IReadOnlyList<KeyValuePair<string, string>>)[.. HiddenInput().Matches(form.Groups[2].Value)

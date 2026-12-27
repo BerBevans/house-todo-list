@@ -100,6 +100,14 @@ internal sealed class FakeJobRepository : IJobRepository
         }
     }
 
+    public Task<int> ClearDoneAsync(HouseId houseId, CancellationToken cancellationToken = default)
+    {
+        lock (jobs)
+        {
+            return Task.FromResult(jobs.RemoveAll(j => j.HouseId == houseId && j.Done));
+        }
+    }
+
     public Task AddAsync(Job job, CancellationToken cancellationToken = default)
     {
         Add(job);

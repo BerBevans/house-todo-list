@@ -56,6 +56,9 @@ else
     if (doneJobs.Count > 0)
     {
         <h2 id="done-heading">Done jobs</h2>
+        <form method="post" asp-page-handler="ClearDone">
+            <button type="submit" class="job-clear">Clear done jobs</button>
+        </form>
         <ul class="jobs" id="done-jobs">
             @foreach (var job in doneJobs)
             {

@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace HouseTodoList.Web.Pages;
 
-/// <summary>The home page: a form that adds a job, the open jobs, each with buttons that mark it done or delete it, and the done jobs, each with a button that brings it back.</summary>
+/// <summary>The home page: a form that adds a job, the open jobs, each with buttons that mark it done or delete it, and the done jobs, each with a button that brings it back, under one button that deletes them all.</summary>
 internal sealed class IndexModel(HouseMembership membership, IJobRepository jobs, AddJob addJob) : PageModel
 {
     /// <summary>What the member typed in "Title", kept as typed when the add is refused.</summary>
@@ -88,6 +88,14 @@ internal sealed class IndexModel(HouseMembership membership, IJobRepository jobs
         var houseId = await HouseOfMemberAsync(cancellationToken).ConfigureAwait(false);
         var reopened = await jobs.ReopenAsync(houseId, jobId, cancellationToken).ConfigureAwait(false);
         return reopened ? RedirectToPage() : NotFound();
+    }
+
+    /// <summary>Deletes the done jobs of the member's house, however many there are.</summary>
+    public async Task<IActionResult> OnPostClearDoneAsync(CancellationToken cancellationToken)
+    {
+        var houseId = await HouseOfMemberAsync(cancellationToken).ConfigureAwait(false);
+        await jobs.ClearDoneAsync(houseId, cancellationToken).ConfigureAwait(false);
+        return RedirectToPage();
     }
 
     /// <summary>The signed-in member's house. The membership gate has already refused anyone who isn't a member, so there is always one.</summary>
