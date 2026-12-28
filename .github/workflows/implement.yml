@@ -28,7 +28,7 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
-    uses: BerBevans/harness-poc/.github/workflows/implementer.yml@v0.33.0
+    uses: BerBevans/harness-poc/.github/workflows/implementer.yml@v0.34.0
     with:
       owner-user-ids: 19948387
       factory-app-slugs: berbevans-factory-spec,berbevans-factory-implementer
