@@ -49,9 +49,9 @@ One SQLite file on a Docker volume, with the ASP.NET Data Protection keys (for a
 
 - **Configuration:** `appsettings.json` and environment variables. Secrets (the tunnel token and, once #8 is built, the R2 keys) live only in the host's environment file, never in the repo.
 - **Logging:** the built-in console logger, read with `docker logs`. No telemetry.
-- **Errors:** validation failures (such as an empty title) come back from Core as results and are shown on the form. Anything unexpected is logged and answers a plain 500. There is no error page yet.
-- **Authentication:** every request must carry a valid Access token, and non-members get a 403 (ADR 0007). The app issues no cookie of its own; Access's session decides how long people stay signed in, and sign-out goes to `/cdn-cgi/access/logout`. Razor Pages' anti-forgery protects every form.
-- **Phone use:** a mobile-first stylesheet, text sized in `rem`, tap targets at least 44px, and a viewport meta tag on every page. There are no UI tests yet; a `HouseTodoList.UiTests` project with Playwright comes after the first real page.
+- **Errors:** validation failures (such as an empty title) come back from Core as results and are shown on the form. Anything unexpected is logged and answers a plain 500. There is no error page.
+- **Authentication:** every request except the health check (`/healthz`) must carry a valid Access token, and non-members get a 403 (ADR 0007). The app issues no cookie of its own; Access's session decides how long people stay signed in, and sign-out goes to `/cdn-cgi/access/logout`. Razor Pages' anti-forgery protects every form.
+- **Phone use:** a mobile-first stylesheet, text sized in `rem`, tap targets at least 44px, and a viewport meta tag on every page. There are no UI tests.
 
 ## Decisions
 
