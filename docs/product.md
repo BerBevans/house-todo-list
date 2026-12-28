@@ -50,7 +50,7 @@ We've bought an older house that needs a lot of work, and the jobs are hard to k
 
 - Every change a user has saved survives an app restart, a container crash and a host reboot.
 - If the app crashes, it restarts by itself without anyone stepping in.
-- A backup runs every night. At most one day of changes is lost if the stored data is destroyed.
+- A backup runs every night. At most one day of changes is lost if the stored data is destroyed. (Not met yet, and nor are the next three: see #8.)
 - Backups are stored somewhere other than the machine the app runs on, so they survive a dead disk or host.
 - The last 7 nightly backups are kept, so a mistake noticed a few days late can still be undone.
 - Restoring from a backup has been tried successfully before the first release is relied on.

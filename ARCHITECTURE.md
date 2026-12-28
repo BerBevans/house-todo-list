@@ -2,12 +2,12 @@
 
 ## Overview
 
-One ASP.NET Core app (Razor Pages, rendered on the server) stores the house's jobs in a SQLite file. It runs on a small cloud VPS in Docker Compose, reached only through Cloudflare Tunnel, with Litestream streaming the database to Cloudflare R2 for backups. Cloudflare Access signs people in with Google; the app validates Access's signed token and lets in only the house's members.
+One ASP.NET Core app (Razor Pages, rendered on the server) stores the house's jobs in a SQLite file. It runs on a small cloud VPS in Docker Compose, reached only through Cloudflare Tunnel. There are no backups yet: #8 will add Litestream, streaming the database to Cloudflare R2. Cloudflare Access signs people in with Google; the app validates Access's signed token and lets in only the house's members.
 
 ## Deployables
 
 - `HouseTodoList.Web`: the app, one container on the VPS. One instance only.
-- Litestream: an off-the-shelf container in the same Compose stack, configured, not coded.
+- Litestream (not built yet, #8): an off-the-shelf container in the same Compose stack, configured, not coded.
 - `cloudflared`: installed on the host as a system service, outside Compose, so SSH through the tunnel survives a broken Docker. It connects outbound to Cloudflare; the app's port is published on the loopback address only, and the VPS accepts no inbound connections (ADR 0006).
 
 ## Projects and dependency rules
@@ -28,14 +28,13 @@ The architecture tests in `HouseTodoList.ArchitectureTests` enforce these rules.
 - An ID has its own type, such as `HouseId`. In product code, a method parameter or property named `id`, or whose name ends in `Id`, is never an `int`, `long`, `Guid` or `string` (`TypedIdRules`).
 - Web counts as core code: it's unit-tested and mutation-tested. Keep page handlers thin and put the logic in Core's use cases.
 - `Program.Main` only calls `BuildApp(args).RunAsync()`. All registration happens in `Program.BuildApp`, which unit tests call directly or through `WebApplicationFactory` with the adapters swapped for fakes.
-- Each project has a placeholder type and test, there only to satisfy the harness. Delete it in the first ticket that adds real code to that project.
 
 ## Boundaries
 
 - Storage (SQLite through EF Core): owned by `HouseTodoList.Adapters`, tested by `HouseTodoList.IntegrationTests`. SQLite runs in-process, so these tests use a real database file rather than Testcontainers; a later server dependency uses Testcontainers.
 - Identity (Cloudflare Access): ASP.NET Core's JwtBearer handler, configured in `HouseTodoList.Web`, validates the `Cf-Access-Jwt-Assertion` header: signature against the team's published keys, issuer, audience (the Access application's AUD tag), expiry, and an `email` claim. The plain email header and the `CF_Authorization` cookie are never read. Whether the verified email is a member is decided in Core (ADR 0007). Unit tests, local development and the black-box suite point the configuration at a stub issuer that signs tokens with a test key. The stub is test code, never in the production image, and no setting skips authentication.
 - Clock: `TimeProvider`, injected, faked in unit tests.
-- Backups (Litestream to R2): outside the app; configured in the Compose stack.
+- Backups (Litestream to R2, not built yet, #8): outside the app; configured in the Compose stack.
 
 ## Data
 
@@ -48,9 +47,9 @@ One SQLite file on a Docker volume, with the ASP.NET Data Protection keys (for a
 
 ## Cross-cutting
 
-- **Configuration:** `appsettings.json` and environment variables. Secrets (the tunnel token, R2 keys) live only in the host's environment file, never in the repo.
+- **Configuration:** `appsettings.json` and environment variables. Secrets (the tunnel token and, once #8 is built, the R2 keys) live only in the host's environment file, never in the repo.
 - **Logging:** the built-in console logger, read with `docker logs`. No telemetry.
-- **Errors:** validation failures (such as an empty title) come back from Core as results and are shown on the form. Anything unexpected is logged and shows a generic error page.
+- **Errors:** validation failures (such as an empty title) come back from Core as results and are shown on the form. Anything unexpected is logged and answers a plain 500. There is no error page yet.
 - **Authentication:** every request must carry a valid Access token, and non-members get a 403 (ADR 0007). The app issues no cookie of its own; Access's session decides how long people stay signed in, and sign-out goes to `/cdn-cgi/access/logout`. Razor Pages' anti-forgery protects every form.
 - **Phone use:** a mobile-first stylesheet, text sized in `rem`, tap targets at least 44px, and a viewport meta tag on every page. There are no UI tests yet; a `HouseTodoList.UiTests` project with Playwright comes after the first real page.
 
