@@ -50,10 +50,10 @@ We've bought an older house that needs a lot of work, and the jobs are hard to k
 
 - Every change a user has saved survives an app restart, a container crash and a host reboot.
 - If the app crashes, it restarts by itself without anyone stepping in.
-- A backup runs every night. At most one day of changes is lost if the stored data is destroyed.
-- Backups are stored somewhere other than the machine the app runs on, so they survive a dead disk or host.
-- The last 7 nightly backups are kept, so a mistake noticed a few days late can still be undone.
-- Restoring from a backup has been tried successfully before the first release is relied on.
+- A backup runs every night. At most one day of changes is lost if the stored data is destroyed. (Not met yet, #8.)
+- Backups are stored somewhere other than the machine the app runs on, so they survive a dead disk or host. (Not met yet, #8.)
+- The last 7 nightly backups are kept, so a mistake noticed a few days late can still be undone. (Not met yet, #8.)
+- Restoring from a backup has been tried successfully before the first release is relied on. (Not met yet, #8.)
 - Without signing in, a person can't see, add, change or delete a job. This holds even though the app is reachable from the internet.
 - Every page loads and every action completes within 2 seconds on a phone over mobile data, with a few hundred jobs in the list. Speed is otherwise not a concern.
 - Every page is usable on a phone screen without zooming or scrolling sideways.
