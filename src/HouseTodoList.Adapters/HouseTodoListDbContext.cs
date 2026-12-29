@@ -47,6 +47,7 @@ public sealed class HouseTodoListDbContext(DbContextOptions<HouseTodoListDbConte
             job.Property(j => j.Title).IsRequired().HasMaxLength(Job.TitleMaxLength);
             job.Property(j => j.Description).HasMaxLength(Job.DescriptionMaxLength);
             job.Property(j => j.Created).HasConversion(UtcTicksConverter);
+            job.Property(j => j.Priority).HasDefaultValue(JobPriority.Medium);
         });
 
         modelBuilder.Entity<House>(house =>
