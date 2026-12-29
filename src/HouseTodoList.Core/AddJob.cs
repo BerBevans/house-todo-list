@@ -11,14 +11,17 @@ public sealed class AddJob(IJobRepository jobs, TimeProvider clock)
     public async Task<AddJobResult> AddAsync(HouseId houseId, string? title, string? description, string? priority = null, CancellationToken cancellationToken = default)
     {
         var check = JobText.Check(title, description);
-        var chosen = PostedPriority.Read(priority);
-        IReadOnlyList<JobProblem> problems = chosen is null ? [.. check.Problems, JobProblem.PriorityInvalid] : check.Problems;
-        if (problems.Count > 0)
+        if (PostedPriority.Read(priority) is not { } chosen)
         {
-            return new AddJobResult(problems, null);
+            return new AddJobResult([.. check.Problems, JobProblem.PriorityInvalid], null);
         }
 
-        var job = new Job(JobId.New(), houseId, check.Title, clock.GetUtcNow(), check.Description, Priority: chosen!.Value);
+        if (check.Problems.Count > 0)
+        {
+            return new AddJobResult(check.Problems, null);
+        }
+
+        var job = new Job(JobId.New(), houseId, check.Title, clock.GetUtcNow(), check.Description, Priority: chosen);
         await jobs.AddAsync(job, cancellationToken).ConfigureAwait(false);
         return new AddJobResult([], job);
     }

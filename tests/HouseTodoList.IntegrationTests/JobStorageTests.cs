@@ -54,7 +54,7 @@ public sealed partial class JobStorageTests : IDisposable
     }
 
     [Fact]
-    public async Task JobsAreListedOldestFirst()
+    public async Task JobsOfTheSamePriorityAreListedOldestFirst()
     {
         var listed = await AddAndListAsync(
             At(new DateTimeOffset(2026, 12, 3, 0, 0, 0, TimeSpan.Zero), "third"),

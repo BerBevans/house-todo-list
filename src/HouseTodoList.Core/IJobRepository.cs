@@ -6,7 +6,7 @@ public interface IJobRepository
     /// <summary>Stores a job.</summary>
     Task AddAsync(Job job, CancellationToken cancellationToken = default);
 
-    /// <summary>Lists the house's jobs, oldest first, with jobs created at the same time ordered by ID.</summary>
+    /// <summary>Lists the house's jobs, High priority first, then Medium, then Low; within a priority, oldest first, with jobs created at the same time ordered by ID.</summary>
     Task<IReadOnlyList<Job>> ListAsync(HouseId houseId, CancellationToken cancellationToken = default);
 
     /// <summary>The house's job with this ID, or null when the house has none.</summary>
