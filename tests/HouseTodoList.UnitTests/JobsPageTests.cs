@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HouseTodoList.UnitTests;
 
-public sealed class JobsPageTests : IAsyncLifetime, IDisposable
+public sealed partial class JobsPageTests : IAsyncLifetime, IDisposable
 {
     private const string HousePath = "/test-house";
     private const string OtherOwner = "owner2@example.com";

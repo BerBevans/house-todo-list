@@ -18,6 +18,14 @@ internal sealed class IndexModel(HouseMembership membership, IJobRepository jobs
     [DisplayFormat(ConvertEmptyStringToNull = false)]
     public string? Description { get; set; }
 
+    /// <summary>What "Priority" posted: null when the form had no such field, and an empty value stays empty so that it is refused.</summary>
+    [BindProperty]
+    [DisplayFormat(ConvertEmptyStringToNull = false)]
+    public string? Priority { get; set; }
+
+    /// <summary>The priority the dropdown shows selected: the posted one when it is valid, otherwise Medium.</summary>
+    public JobPriority SelectedPriority => PostedPriority.Read(Priority) ?? JobPriority.Medium;
+
     /// <summary>The member's house's jobs, oldest first.</summary>
     public IReadOnlyList<Job> Jobs { get; private set; } = [];
 
@@ -30,6 +38,9 @@ internal sealed class IndexModel(HouseMembership membership, IJobRepository jobs
     /// <summary>Why the last add was refused because of the description, or null.</summary>
     public string? DescriptionMessage { get; private set; }
 
+    /// <summary>Why the last add was refused because of the priority, or null.</summary>
+    public string? PriorityMessage { get; private set; }
+
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
         var houseId = await HouseOfMemberAsync(cancellationToken).ConfigureAwait(false);
@@ -39,7 +50,7 @@ internal sealed class IndexModel(HouseMembership membership, IJobRepository jobs
     public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
     {
         var houseId = await HouseOfMemberAsync(cancellationToken).ConfigureAwait(false);
-        var result = await addJob.AddAsync(houseId, Title, Description, cancellationToken).ConfigureAwait(false);
+        var result = await addJob.AddAsync(houseId, Title, Description, Priority, cancellationToken).ConfigureAwait(false);
         if (result.Problems.Count == 0)
         {
             return RedirectToPage();
@@ -47,6 +58,7 @@ internal sealed class IndexModel(HouseMembership membership, IJobRepository jobs
 
         TitleMessage = JobMessages.ForTitle(result.Problems);
         DescriptionMessage = JobMessages.ForDescription(result.Problems);
+        PriorityMessage = JobMessages.ForInvalidPriority(result.Problems);
         Jobs = await jobs.ListAsync(houseId, cancellationToken).ConfigureAwait(false);
         return Page();
     }
