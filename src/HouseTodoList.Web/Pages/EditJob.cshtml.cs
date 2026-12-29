@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace HouseTodoList.Web.Pages;
 
 /// <summary>
-/// The page that changes a job's title and description. The job is named by the route's <c>id</c>, and one the member's
+/// The page that changes a job's title, description and priority.The job is named by the route's <c>id</c>, and one the member's
 /// house doesn't have answers 404.
 /// </summary>
 internal sealed class EditJobModel(HouseMembership membership, IJobRepository jobs, EditJob editJob) : PageModel
@@ -20,6 +20,17 @@ internal sealed class EditJobModel(HouseMembership membership, IJobRepository jo
     [BindProperty]
     [DisplayFormat(ConvertEmptyStringToNull = false)]
     public string? Description { get; set; }
+
+    /// <summary>What "Priority" posted: null when the form had no such field, and an empty value stays empty so that it is refused.</summary>
+    [BindProperty]
+    [DisplayFormat(ConvertEmptyStringToNull = false)]
+    public string? Priority { get; set; }
+
+    /// <summary>The priority the dropdown shows selected: the job's own, or the posted one when a refused save posted a valid one.</summary>
+    public JobPriority SelectedPriority { get; private set; }
+
+    /// <summary>Why the last save was refused because of the priority, or null.</summary>
+    public string? PriorityMessage { get; private set; }
 
     /// <summary>Why the last save was refused because of the title, or null.</summary>
     public string? TitleMessage { get; private set; }
@@ -52,6 +63,7 @@ internal sealed class EditJobModel(HouseMembership membership, IJobRepository jo
 
         Title = job.Title;
         Description = job.Description;
+        SelectedPriority = job.Priority;
         return Page();
     }
 
@@ -63,7 +75,7 @@ internal sealed class EditJobModel(HouseMembership membership, IJobRepository jo
         }
 
         var houseId = await HouseOfMemberAsync(cancellationToken).ConfigureAwait(false);
-        var result = await editJob.EditAsync(houseId, jobId, Title, Description, cancellationToken).ConfigureAwait(false);
+        var result = await editJob.EditAsync(houseId, jobId, Title, Description, Priority, cancellationToken).ConfigureAwait(false);
         if (!result.Found)
         {
             return NotFound();
@@ -81,6 +93,8 @@ internal sealed class EditJobModel(HouseMembership membership, IJobRepository jo
 
         TitleMessage = JobMessages.ForTitle(result.Problems);
         DescriptionMessage = JobMessages.ForDescription(result.Problems);
+        PriorityMessage = JobMessages.ForInvalidPriority(result.Problems);
+        SelectedPriority = (Priority is null ? null : PostedPriority.Read(Priority)) ?? result.StoredPriority!.Value;
         return Page();
     }
 

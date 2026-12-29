@@ -23,7 +23,7 @@ public sealed class FakeJobRepositoryTests
     }
 
     [Fact]
-    public async Task TheFakeListsOldestFirstAndBreaksTiesByIdWithoutThrowing()
+    public async Task TheFakeListsOldestFirstWithinAPriorityAndBreaksTiesByIdWithoutThrowing()
     {
         var fake = new FakeJobRepository();
         var tenLargerId = Job(HouseA, "Ten, larger ID", Ten, 9);
