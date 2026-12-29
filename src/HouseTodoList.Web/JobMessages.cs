@@ -2,7 +2,7 @@ using HouseTodoList.Core;
 
 namespace HouseTodoList.Web;
 
-/// <summary>What a page says about a job's title and description when they are refused.</summary>
+/// <summary>What a page says about a job: its priority, and why its title or description is refused.</summary>
 internal static class JobMessages
 {
     private const string EmptyTitle = "Enter a title.";
@@ -23,4 +23,12 @@ internal static class JobMessages
     /// <summary>The message about the description, or null when none of the problems is about it.</summary>
     internal static string? ForDescription(IReadOnlyList<JobProblem> problems) =>
         problems.Contains(JobProblem.DescriptionTooLong) ? LongDescription : null;
+
+    /// <summary>The words for a job's priority.</summary>
+    internal static string ForPriority(JobPriority priority) => priority switch
+    {
+        JobPriority.High => "High priority",
+        JobPriority.Low => "Low priority",
+        _ => "Medium priority",
+    };
 }

@@ -180,7 +180,7 @@ public sealed class JobsPageTests : IAsyncLifetime, IDisposable
         Assert.Equal(HttpStatusCode.Found, response.StatusCode);
         Assert.Equal("/", response.Headers.Location?.OriginalString);
         Assert.Contains(
-            "<div class=\"job-title\">Fix the leaking tap</div>\n                        <div class=\"job-description\">Washer is worn. Check the stopcock too.</div>",
+            "<div class=\"job-title\">Fix the leaking tap</div>\n                    <div class=\"job-priority\">Medium priority</div>\n                        <div class=\"job-description\">Washer is worn. Check the stopcock too.</div>",
             page.ReplaceLineEndings("\n"),
             StringComparison.Ordinal);
         Assert.Equal("Washer is worn. Check the stopcock too.", Assert.Single(await jobs.ListAsync(houseId)).Description);
@@ -447,6 +447,51 @@ public sealed class JobsPageTests : IAsyncLifetime, IDisposable
         Assert.DoesNotContain("aria-describedby", DescriptionField(page), StringComparison.Ordinal);
         Assert.DoesNotContain("id=\"Title-error\"", page, StringComparison.Ordinal);
         Assert.DoesNotContain("id=\"Description-error\"", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task EveryOpenAndDoneJobShowsItsPriorityUnderItsTitle()
+    {
+        await jobs.AddAsync(new Job(JobId.New(), houseId, "Fix gutter", AccessApp.Now.AddHours(-4), Priority: JobPriority.High));
+        await jobs.AddAsync(new Job(JobId.New(), houseId, "Paint shed", AccessApp.Now.AddHours(-3), Priority: JobPriority.Low));
+        await jobs.AddAsync(new Job(JobId.New(), houseId, "Buy bath", AccessApp.Now.AddHours(-2), "The white one.", Done: true, Priority: JobPriority.Medium));
+        await jobs.AddAsync(new Job(JobId.New(), houseId, "Older job", AccessApp.Now.AddHours(-1)));
+
+        var page = await Load();
+
+        Assert.Contains("High priority", Row(page, "open-jobs", "Fix gutter"), StringComparison.Ordinal);
+        Assert.Contains("Low priority", Row(page, "open-jobs", "Paint shed"), StringComparison.Ordinal);
+        Assert.Contains("Medium priority", Row(page, "open-jobs", "Older job"), StringComparison.Ordinal);
+        var done = Row(page, "done-jobs", "Buy bath");
+        var priority = done.IndexOf("Medium priority", StringComparison.Ordinal);
+        Assert.True(done.IndexOf("Buy bath", StringComparison.Ordinal) < priority);
+        Assert.True(priority < done.IndexOf("The white one.", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AJobsPriorityStillShowsAfterItIsEditedMarkedDoneAndBroughtBack()
+    {
+        var gutter = new Job(JobId.New(), houseId, "Fix gutter", AccessApp.Now, Priority: JobPriority.High);
+        await jobs.AddAsync(gutter);
+
+        using var saved = await app.SubmitFormAsync($"/jobs/{gutter.Id.Value}/edit", [new("Title", "Mend gutter"), new("Description", "At the back")]);
+        var edited = await Load();
+        using var marked = await app.PressAsync("Mark done Mend gutter");
+        var done = await Load();
+        using var undone = await app.PressAsync("Undo Mend gutter");
+        var reopened = await Load();
+
+        Assert.Contains("High priority", Row(edited, "open-jobs", "Mend gutter"), StringComparison.Ordinal);
+        Assert.Contains("High priority", Row(done, "done-jobs", "Mend gutter"), StringComparison.Ordinal);
+        Assert.Contains("High priority", Row(reopened, "open-jobs", "Mend gutter"), StringComparison.Ordinal);
+    }
+
+    private static string Row(string page, string listId, string title)
+    {
+        var list = Regex.Match(page, $"<ul class=\"jobs\" id=\"{listId}\">(.*?)</ul>", RegexOptions.Singleline).Groups[1].Value;
+        return Assert.Single(
+            Regex.Matches(list, "<li>(.*?)</li>", RegexOptions.Singleline).Select(row => row.Value),
+            row => row.Contains($">{title}</div>", StringComparison.Ordinal));
     }
 
     private static string TitleField(string page) => Field(page, "<input[^>]*\\bid=\"Title\"[^>]*>");

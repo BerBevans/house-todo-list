@@ -83,7 +83,7 @@ public sealed class EditJobPageTests : IAsyncLifetime, IDisposable
         Assert.Equal(HttpStatusCode.Found, response.StatusCode);
         Assert.Equal("/", response.Headers.Location?.OriginalString);
         Assert.Equal(tap with { Title = "Mend the tap", Description = "New washer bought" }, await Stored());
-        Assert.Matches(@">Mend the tap</div>\s*<div class=""job-description"">New washer bought</div>", page);
+        Assert.Matches(@">Mend the tap</div>\s*<div class=""job-priority"">Medium priority</div>\s*<div class=""job-description"">New washer bought</div>", page);
         Assert.True(page.IndexOf("Older job", StringComparison.Ordinal) < page.IndexOf("Mend the tap", StringComparison.Ordinal));
         Assert.True(page.IndexOf("Mend the tap", StringComparison.Ordinal) < page.IndexOf("Newer job", StringComparison.Ordinal));
     }

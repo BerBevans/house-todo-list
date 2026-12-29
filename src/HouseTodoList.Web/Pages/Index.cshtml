@@ -35,6 +35,7 @@ else
             {
                 <li>
                     <div class="job-title">@job.Title</div>
+                    <div class="job-priority">@JobMessages.ForPriority(job.Priority)</div>
                     @if (job.Description is not null)
                     {
                         <div class="job-description">@job.Description</div>
@@ -64,6 +65,7 @@ else
             {
                 <li>
                     <div class="job-title">@job.Title</div>
+                    <div class="job-priority">@JobMessages.ForPriority(job.Priority)</div>
                     @if (job.Description is not null)
                     {
                         <div class="job-description">@job.Description</div>
