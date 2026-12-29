@@ -1,6 +1,7 @@
 # One round of spec refinement, started by the owner applying needs-spec or commenting on an issue
-# that has it. The agent writes files only; the spec App's token posts them after it exits. A round
-# that ends with the spec complete then asks the private repo to draft its holdout scenarios.
+# that has it. The agent's job writes files only and holds no key that can write to GitHub; other jobs
+# post the round, keep its transcript and, when the spec is complete, ask the private repo to draft its
+# holdout scenarios.
 name: Spec
 # The Trace workflow finds the issue by this name. Keep both forms: the first is for
 # an event that can start a round. It needs the repo's owner to be a user, not an organisation.
@@ -22,42 +23,27 @@ concurrency:
 
 jobs:
   spec:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - id: spec
-        uses: BerBevans/harness-poc/actions/spec-agent@v0.35.0
-        with:
-          owner-user-ids: 19948387
-          factory-app-slugs: berbevans-factory-spec,berbevans-factory-implementer
-          app-client-id: ${{ vars.SPEC_APP_CLIENT_ID }}
-          app-private-key: ${{ secrets.SPEC_APP_PRIVATE_KEY }}
-          claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          otel-endpoint: ${{ vars.GRAFANA_OTLP_ENDPOINT }}
-          otel-headers: ${{ secrets.GRAFANA_OTLP_HEADERS }}
-          transcript-public-key: ${{ vars.TRANSCRIPT_PUBLIC_KEY }}
-      - if: steps.spec.outputs.outcome == 'complete'
-        uses: BerBevans/harness-poc/actions/holdout-request@v0.35.0
-        with:
-          holdout-repository: BerBevans/house-todo-list-acceptance-tests
-          issue: ${{ steps.spec.outputs.issue }}
-          app-client-id: ${{ vars.TEST_APP_CLIENT_ID }}
-          app-private-key: ${{ secrets.TEST_APP_PRIVATE_KEY }}
-
-  # The only job with the R2 token and the private key. It never runs an agent or checks anything out.
-  keep-transcript:
-    needs: spec
-    if: always() && needs.spec.result != 'skipped'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # The most any of its jobs asks for. With less, the run doesn't start.
     permissions:
-      actions: write # to delete the encrypted artifact
-    steps:
-      - uses: BerBevans/harness-poc/actions/keep-transcript@v0.35.0
-        with:
-          role: spec
-          private-key: ${{ secrets.TRANSCRIPT_PRIVATE_KEY }}
-          r2-endpoint: ${{ secrets.R2_ENDPOINT }}
-          r2-bucket: ${{ secrets.R2_BUCKET_NAME }}
-          r2-access-key-id: ${{ secrets.R2_ACCESS_KEY_ID }}
-          r2-secret-access-key: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      actions: write
+      contents: read
+      issues: read
+    uses: BerBevans/harness-poc/.github/workflows/spec-agent.yml@v0.35.0
+    with:
+      owner-user-ids: 19948387
+      factory-app-slugs: berbevans-factory-spec,berbevans-factory-implementer
+      app-client-id: ${{ vars.SPEC_APP_CLIENT_ID }}
+      holdout-repository: BerBevans/house-todo-list-acceptance-tests
+      test-app-client-id: ${{ vars.TEST_APP_CLIENT_ID }}
+      otel-endpoint: ${{ vars.GRAFANA_OTLP_ENDPOINT }}
+      transcript-public-key: ${{ vars.TRANSCRIPT_PUBLIC_KEY }}
+    secrets:
+      app-private-key: ${{ secrets.SPEC_APP_PRIVATE_KEY }}
+      test-app-private-key: ${{ secrets.TEST_APP_PRIVATE_KEY }}
+      claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      otel-headers: ${{ secrets.GRAFANA_OTLP_HEADERS }}
+      transcript-private-key: ${{ secrets.TRANSCRIPT_PRIVATE_KEY }}
+      r2-endpoint: ${{ secrets.R2_ENDPOINT }}
+      r2-bucket: ${{ secrets.R2_BUCKET_NAME }}
+      r2-access-key-id: ${{ secrets.R2_ACCESS_KEY_ID }}
+      r2-secret-access-key: ${{ secrets.R2_SECRET_ACCESS_KEY }}
