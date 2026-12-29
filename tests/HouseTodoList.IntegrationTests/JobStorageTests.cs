@@ -8,8 +8,12 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HouseTodoList.IntegrationTests;
 
-public sealed class JobStorageTests : IDisposable
+public sealed partial class JobStorageTests : IDisposable
 {
+    private const string OldJobGuidText = "9B2D8C1A-7E64-4D0B-8F35-1A6C4E9D2B70";
+    private const string OldHouseGuidText = "3F6C1B52-0A7D-4E8B-9C21-5D4E7A8B9C10";
+    private static readonly HouseId OldHouseId = new(Guid.Parse(OldHouseGuidText));
+
     private readonly string folder = Directory.CreateTempSubdirectory("house-todo-list-").FullName;
     private ServiceProvider provider;
     private readonly HouseId houseId;
@@ -153,28 +157,16 @@ public sealed class JobStorageTests : IDisposable
             (await jobs.ListAsync(houseId).ConfigureAwait(false), (await db.Database.GetAppliedMigrationsAsync().ConfigureAwait(false)).Count())).ConfigureAwait(true);
 
         Assert.Equal([added], listed);
-        Assert.Equal(5, migrations);
+        Assert.Equal(6, migrations);
     }
 
     [Fact]
     public async Task AJobStoredBeforeTheDoneColumnIsOpen()
     {
-        await provider.DisposeAsync().ConfigureAwait(true);
-        File.Delete(DatabasePath);
-        const string OldJobGuidText = "9B2D8C1A-7E64-4D0B-8F35-1A6C4E9D2B70";
-        const string HouseGuidText = "3F6C1B52-0A7D-4E8B-9C21-5D4E7A8B9C10";
-        var options = new DbContextOptionsBuilder<HouseTodoListDbContext>()
-            .UseSqlite(new SqliteConnectionStringBuilder { DataSource = DatabasePath, Pooling = false }.ToString()).Options;
-        using (var db = new HouseTodoListDbContext(options))
-        {
-            await db.GetService<IMigrator>().MigrateAsync("20261220173338_AddJobDescription").ConfigureAwait(true);
-            await db.Database.ExecuteSqlRawAsync($"INSERT INTO Houses (Id, Name) VALUES ('{HouseGuidText}', 'Number 12')").ConfigureAwait(true);
-            await db.Database.ExecuteSqlRawAsync(
-                $"INSERT INTO Jobs (Id, HouseId, Title, Created) VALUES ('{OldJobGuidText}', '{HouseGuidText}', 'Old job', 1)").ConfigureAwait(true);
-        }
+        await ReplaceWithAnOldJobAtAsync("AddJobDescription").ConfigureAwait(true);
 
         provider = Start();
-        var listed = await RunAsync((_, jobs) => jobs.ListAsync(new HouseId(Guid.Parse(HouseGuidText)))).ConfigureAwait(true);
+        var listed = await RunAsync((_, jobs) => jobs.ListAsync(OldHouseId)).ConfigureAwait(true);
 
         Assert.False(Assert.Single(listed).Done);
     }
@@ -234,23 +226,11 @@ public sealed class JobStorageTests : IDisposable
     [Fact]
     public async Task AJobAddedBeforeTheDescriptionColumnIsListedWithNoDescription()
     {
-        await provider.DisposeAsync().ConfigureAwait(true);
-        File.Delete(DatabasePath);
-        const string OldJobGuidText = "9B2D8C1A-7E64-4D0B-8F35-1A6C4E9D2B70";
-        const string HouseGuidText = "3F6C1B52-0A7D-4E8B-9C21-5D4E7A8B9C10";
-        var options = new DbContextOptionsBuilder<HouseTodoListDbContext>()
-            .UseSqlite(new SqliteConnectionStringBuilder { DataSource = DatabasePath, Pooling = false }.ToString()).Options;
-        using (var db = new HouseTodoListDbContext(options))
-        {
-            await db.GetService<IMigrator>().MigrateAsync("20261220071431_CreateJobs").ConfigureAwait(true);
-            await db.Database.ExecuteSqlRawAsync($"INSERT INTO Houses (Id, Name) VALUES ('{HouseGuidText}', 'Number 12')").ConfigureAwait(true);
-            await db.Database.ExecuteSqlRawAsync(
-                $"INSERT INTO Jobs (Id, HouseId, Title, Created) VALUES ('{OldJobGuidText}', '{HouseGuidText}', 'Old job', 1)").ConfigureAwait(true);
-        }
+        await ReplaceWithAnOldJobAtAsync("CreateJobs").ConfigureAwait(true);
 
         provider = Start();
         var (listed, stored) = await RunAsync(async (db, jobs) =>
-            (await jobs.ListAsync(new HouseId(Guid.Parse(HouseGuidText))).ConfigureAwait(false),
+            (await jobs.ListAsync(OldHouseId).ConfigureAwait(false),
                 await db.Database.SqlQueryRaw<string>("SELECT typeof(Description) AS Value FROM Jobs").ToListAsync().ConfigureAwait(false))).ConfigureAwait(true);
 
         var job = Assert.Single(listed);
@@ -511,6 +491,26 @@ public sealed class JobStorageTests : IDisposable
 
             return await jobs.ListAsync(houseId).ConfigureAwait(false);
         });
+
+    private string ConnectionString => new SqliteConnectionStringBuilder { DataSource = DatabasePath, Pooling = false }.ToString();
+
+    private HouseTodoListDbContext OpenDatabase() =>
+        new(new DbContextOptionsBuilder<HouseTodoListDbContext>().UseSqlite(ConnectionString).Options);
+
+    /// <summary>Replaces the database with one migrated only as far as <paramref name="migration"/>, holding one job inserted with SQL.</summary>
+    private async Task ReplaceWithAnOldJobAtAsync(string migration)
+    {
+        await provider.DisposeAsync().ConfigureAwait(false);
+        File.Delete(DatabasePath);
+        using var db = OpenDatabase();
+        await db.GetService<IMigrator>().MigrateAsync(migration).ConfigureAwait(false);
+        await db.Database.ExecuteSqlRawAsync($"INSERT INTO Houses (Id, Name) VALUES ('{OldHouseGuidText}', 'Number 12')").ConfigureAwait(false);
+        await db.Database.ExecuteSqlRawAsync(
+            $"INSERT INTO Jobs (Id, HouseId, Title, Created) VALUES ('{OldJobGuidText}', '{OldHouseGuidText}', 'Old job', 1)").ConfigureAwait(false);
+    }
+
+    private static Task<List<int>> StoredPrioritiesAsync(HouseTodoListDbContext db) =>
+        db.Database.SqlQueryRaw<int>("SELECT Priority AS Value FROM Jobs ORDER BY Created").ToListAsync();
 
     private ServiceProvider Start()
     {

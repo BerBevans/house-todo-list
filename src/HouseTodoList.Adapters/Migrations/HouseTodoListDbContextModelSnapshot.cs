@@ -50,6 +50,11 @@ namespace HouseTodoList.Adapters.Migrations
                     b.Property<Guid>("HouseId")
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("Priority")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)
