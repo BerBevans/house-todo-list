@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using HouseTodoList.Core;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
+using static HouseTodoList.UnitTests.JobLists;
 
 namespace HouseTodoList.UnitTests;
 
@@ -210,11 +211,6 @@ public sealed class UndoJobPageTests : IAsyncLifetime, IDisposable
         Assert.Contains("invited", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.Equal([tap], await jobs.ListAsync(houseId));
     }
-
-    private static IEnumerable<string> TitlesIn(string page, string id) =>
-        Regex.Matches(
-            Regex.Match(page, $"<ul class=\"jobs\" id=\"{id}\">(.*?)</ul>", RegexOptions.Singleline).Groups[1].Value,
-            "<div class=\"job-title\">(.*?)</div>").Select(title => title.Groups[1].Value);
 
     private async Task<Job> Add(string title, int hours, bool done = false, string? description = null)
     {

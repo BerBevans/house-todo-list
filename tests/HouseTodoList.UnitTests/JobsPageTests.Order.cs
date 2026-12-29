@@ -1,5 +1,5 @@
-using System.Text.RegularExpressions;
 using HouseTodoList.Core;
+using static HouseTodoList.UnitTests.JobLists;
 
 namespace HouseTodoList.UnitTests;
 
@@ -12,7 +12,7 @@ public sealed partial class JobsPageTests
 
         var page = await Load();
 
-        Assert.Equal(["Fix gutter", "Buy bath", "Paint shed"], Titles(page, "open-jobs"));
+        Assert.Equal(["Fix gutter", "Buy bath", "Paint shed"], TitlesIn(page, "open-jobs"));
     }
 
     [Fact]
@@ -28,14 +28,8 @@ public sealed partial class JobsPageTests
 
         var page = await Load();
 
-        Assert.Equal(["Old gutter", "Old bath", "Old shed"], Titles(page, "done-jobs"));
-        Assert.Equal(["Open job"], Titles(page, "open-jobs"));
-    }
-
-    private static IEnumerable<string> Titles(string page, string listId)
-    {
-        var list = Regex.Match(page, $"<ul class=\"jobs\" id=\"{listId}\">(.*?)</ul>", RegexOptions.Singleline).Groups[1].Value;
-        return Regex.Matches(list, "<div class=\"job-title\">([^<]*)</div>").Select(title => title.Groups[1].Value);
+        Assert.Equal(["Old gutter", "Old bath", "Old shed"], TitlesIn(page, "done-jobs"));
+        Assert.Equal(["Open job"], TitlesIn(page, "open-jobs"));
     }
 
     /// <summary>Stores open jobs of the member's house, each created a minute after the one before.</summary>

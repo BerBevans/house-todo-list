@@ -21,6 +21,16 @@ else
         {
             <p id="Description-error" class="error" role="alert">@Model.DescriptionMessage</p>
         }
+        <label for="Priority">Priority</label>
+        <select id="Priority" name="Priority" aria-describedby="@(Model.PriorityMessage is null ? null : "Priority-error")">
+            <option value="High" selected="@(Model.SelectedPriority == HouseTodoList.Core.JobPriority.High)">High</option>
+            <option value="Medium" selected="@(Model.SelectedPriority == HouseTodoList.Core.JobPriority.Medium)">Medium</option>
+            <option value="Low" selected="@(Model.SelectedPriority == HouseTodoList.Core.JobPriority.Low)">Low</option>
+        </select>
+        @if (Model.PriorityMessage is not null)
+        {
+            <p id="Priority-error" class="error" role="alert">@Model.PriorityMessage</p>
+        }
         <button type="submit">Save changes</button>
     </form>
     <a class="cancel" href="/">Cancel</a>

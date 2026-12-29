@@ -67,6 +67,38 @@ public sealed partial class JobStorageTests
     }
 
     [Fact]
+    public async Task AnUpdateWritesThePriorityOnlyWhenGivenAndOnlyForAnOpenJobOfTheHouse()
+    {
+        var houseB = HouseId.New();
+        var open = new Job(JobId.New(), houseId, "open in A", DateTimeOffset.UnixEpoch, Priority: JobPriority.High);
+        var done = new Job(JobId.New(), houseId, "done in A", DateTimeOffset.UnixEpoch.AddHours(1), Done: true, Priority: JobPriority.High);
+        var theirs = new Job(JobId.New(), houseB, "open in B", DateTimeOffset.UnixEpoch, Priority: JobPriority.High);
+
+        var (matched, changed, keptText) = await RunAsync(async (db, jobs) =>
+        {
+            db.Houses.Add(new House(houseB, "Next door"));
+            await db.SaveChangesAsync().ConfigureAwait(false);
+            await jobs.AddAsync(open).ConfigureAwait(false);
+            await jobs.AddAsync(done).ConfigureAwait(false);
+            await jobs.AddAsync(theirs).ConfigureAwait(false);
+            bool[] results =
+            [
+                await jobs.UpdateAsync(houseId, open.Id, "new", "note", JobPriority.Low).ConfigureAwait(false),
+                await jobs.UpdateAsync(houseId, done.Id, "new", "note", JobPriority.Low).ConfigureAwait(false),
+                await jobs.UpdateAsync(houseId, theirs.Id, "new", "note", JobPriority.Low).ConfigureAwait(false),
+            ];
+            Job[] afterPriority = [.. await jobs.ListAsync(houseId).ConfigureAwait(false), .. await jobs.ListAsync(houseB).ConfigureAwait(false)];
+            await jobs.UpdateAsync(houseId, open.Id, "newer", "newer note").ConfigureAwait(false);
+            return (results, afterPriority, await jobs.FindAsync(houseId, open.Id).ConfigureAwait(false));
+        }).ConfigureAwait(true);
+
+        var updated = open with { Title = "new", Description = "note", Priority = JobPriority.Low };
+        Assert.Equal([true, false, false], matched);
+        Assert.Equal([done, updated, theirs], changed);
+        Assert.Equal(updated with { Title = "newer", Description = "newer note" }, keptText);
+    }
+
+    [Fact]
     public async Task MarkingDoneAndReopeningKeepThePriority()
     {
         var high = new Job(JobId.New(), houseId, "high", DateTimeOffset.UnixEpoch, Priority: JobPriority.High);

@@ -87,7 +87,7 @@ public sealed partial class JobsPageTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
-    public async Task TheListShowsEveryJobOldestFirst()
+    public async Task TheListShowsJobsOfOnePriorityOldestFirst()
     {
         await jobs.AddAsync(new Job(JobId.New(), houseId, "Second job", AccessApp.Now.AddHours(-2)));
         await jobs.AddAsync(new Job(JobId.New(), houseId, "Third job", AccessApp.Now.AddHours(-1)));
