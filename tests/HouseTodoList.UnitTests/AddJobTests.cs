@@ -2,7 +2,7 @@ using HouseTodoList.Core;
 
 namespace HouseTodoList.UnitTests;
 
-public sealed class AddJobTests
+public sealed partial class AddJobTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
 
