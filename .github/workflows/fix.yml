@@ -39,7 +39,7 @@ jobs:
       notice: ${{ steps.decide.outputs.notice }}
     steps:
       - id: decide
-        uses: BerBevans/harness-poc/actions/fix-trigger@v0.34.0
+        uses: BerBevans/harness-poc/actions/fix-trigger@v0.35.0
         with:
           owner-user-ids: 19948387
           implementer-app-slug: berbevans-factory-implementer
@@ -63,7 +63,7 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
-    uses: BerBevans/harness-poc/.github/workflows/implementer.yml@v0.34.0
+    uses: BerBevans/harness-poc/.github/workflows/implementer.yml@v0.35.0
     with:
       mode: fix
       fix-issue: ${{ needs.decide.outputs.issue }}
@@ -93,7 +93,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: BerBevans/harness-poc/actions/fix-notice@v0.34.0
+      - uses: BerBevans/harness-poc/actions/fix-notice@v0.35.0
         with:
           issue: ${{ needs.decide.outputs.issue }}
           head: ${{ needs.decide.outputs.head }}
