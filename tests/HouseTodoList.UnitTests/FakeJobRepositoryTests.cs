@@ -39,6 +39,22 @@ public sealed class FakeJobRepositoryTests
     }
 
     [Fact]
+    public async Task TheFakeListsByPriorityBeforeAge()
+    {
+        var fake = new FakeJobRepository();
+        var low = Job(HouseA, "Low", Nine, 1) with { Priority = JobPriority.Low };
+        var medium = Job(HouseA, "Medium", Nine, 2);
+        var high = Job(HouseA, "High", Ten, 3) with { Priority = JobPriority.High };
+        await fake.AddAsync(low);
+        await fake.AddAsync(medium);
+        await fake.AddAsync(high);
+
+        var listed = await fake.ListAsync(HouseA);
+
+        Assert.Equal([high, medium, low], listed);
+    }
+
+    [Fact]
     public async Task TheFakeStoresAddedJobs()
     {
         var fake = new FakeJobRepository();

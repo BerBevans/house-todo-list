@@ -13,7 +13,7 @@ public sealed class JobRepository(HouseTodoListDbContext db) : IJobRepository
     }
 
     public async Task<IReadOnlyList<Job>> ListAsync(HouseId houseId, CancellationToken cancellationToken = default) =>
-        await db.Jobs.AsNoTracking().Where(j => j.HouseId == houseId).OrderBy(j => j.Created).ThenBy(j => j.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        await db.Jobs.AsNoTracking().Where(j => j.HouseId == houseId).OrderBy(j => j.Priority).ThenBy(j => j.Created).ThenBy(j => j.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
 
     public async Task<Job?> FindAsync(HouseId houseId, JobId jobId, CancellationToken cancellationToken = default) =>
         await db.Jobs.AsNoTracking().SingleOrDefaultAsync(j => j.HouseId == houseId && j.Id == jobId, cancellationToken).ConfigureAwait(false);

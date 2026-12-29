@@ -2,7 +2,7 @@ using HouseTodoList.Core;
 
 namespace HouseTodoList.UnitTests;
 
-/// <summary>A job repository that keeps its jobs in memory and lists them as the real one does: one house, oldest first, ties by ID.</summary>
+/// <summary>A job repository that keeps its jobs in memory and lists them as the real one does: one house, High, Medium then Low, each oldest first, ties by ID.</summary>
 internal sealed class FakeJobRepository : IJobRepository
 {
     private readonly List<Job> jobs = [];
@@ -119,7 +119,7 @@ internal sealed class FakeJobRepository : IJobRepository
         lock (jobs)
         {
             // JobId has no comparer, so ties are broken by the GUID inside it.
-            return Task.FromResult<IReadOnlyList<Job>>([.. jobs.Where(j => j.HouseId == houseId).OrderBy(j => j.Created).ThenBy(j => j.Id.Value)]);
+            return Task.FromResult<IReadOnlyList<Job>>([.. jobs.Where(j => j.HouseId == houseId).OrderBy(j => j.Priority).ThenBy(j => j.Created).ThenBy(j => j.Id.Value)]);
         }
     }
 }

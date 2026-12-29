@@ -26,7 +26,7 @@ internal sealed class IndexModel(HouseMembership membership, IJobRepository jobs
     /// <summary>The priority the dropdown shows selected: the posted one when it is valid, otherwise Medium.</summary>
     public JobPriority SelectedPriority => PostedPriority.Read(Priority) ?? JobPriority.Medium;
 
-    /// <summary>The member's house's jobs, oldest first.</summary>
+    /// <summary>The member's house's jobs, in priority order and oldest first within a priority.</summary>
     public IReadOnlyList<Job> Jobs { get; private set; } = [];
 
     /// <summary>The open or the done ones of <see cref="Jobs"/>, in the same order.</summary>
