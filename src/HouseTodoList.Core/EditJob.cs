@@ -30,7 +30,7 @@ public sealed class EditJob(IJobRepository jobs)
             : check.Problems;
         if (problems.Count > 0)
         {
-            return new EditJobResult(true, problems, StoredPriority: job.Priority);
+            return new EditJobResult(true, problems, PriorityToShow: chosen ?? job.Priority);
         }
 
         if (await jobs.UpdateAsync(houseId, jobId, check.Title, check.Description, chosen, cancellationToken).ConfigureAwait(false))
@@ -47,5 +47,5 @@ public sealed class EditJob(IJobRepository jobs)
 /// <param name="Found">False when the house has no such job.</param>
 /// <param name="Problems">Why the text or priority was refused; empty when it was not.</param>
 /// <param name="Done">True when the job is done, so it was not changed.</param>
-/// <param name="StoredPriority">The job's own priority when there are problems, for the form to show; otherwise null.</param>
-public sealed record EditJobResult(bool Found, IReadOnlyList<JobProblem> Problems, bool Done = false, JobPriority? StoredPriority = null);
+/// <param name="PriorityToShow">When there are problems, the priority for the form to show: the posted one if it was valid, otherwise the job's own. Null when there are none.</param>
+public sealed record EditJobResult(bool Found, IReadOnlyList<JobProblem> Problems, bool Done = false, JobPriority? PriorityToShow = null);
