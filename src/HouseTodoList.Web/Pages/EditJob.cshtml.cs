@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace HouseTodoList.Web.Pages;
 
 /// <summary>
-/// The page that changes a job's title, description and priority.The job is named by the route's <c>id</c>, and one the member's
+/// The page that changes a job's title, description and priority. The job is named by the route's <c>id</c>, and one the member's
 /// house doesn't have answers 404.
 /// </summary>
 internal sealed class EditJobModel(HouseMembership membership, IJobRepository jobs, EditJob editJob) : PageModel
@@ -86,7 +86,8 @@ internal sealed class EditJobModel(HouseMembership membership, IJobRepository jo
             return Refuse($"{JobIsDone} Nothing was saved.");
         }
 
-        if (result.Problems.Count == 0)
+        // Only a refused save has a priority to show.
+        if (result.PriorityToShow is not { } priorityToShow)
         {
             return RedirectToPage("/Index");
         }
@@ -94,7 +95,7 @@ internal sealed class EditJobModel(HouseMembership membership, IJobRepository jo
         TitleMessage = JobMessages.ForTitle(result.Problems);
         DescriptionMessage = JobMessages.ForDescription(result.Problems);
         PriorityMessage = JobMessages.ForInvalidPriority(result.Problems);
-        SelectedPriority = (Priority is null ? null : PostedPriority.Read(Priority)) ?? result.StoredPriority!.Value;
+        SelectedPriority = priorityToShow;
         return Page();
     }
 

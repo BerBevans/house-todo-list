@@ -11,6 +11,7 @@ public sealed partial class EditJobPageTests
 
     [Theory]
     [InlineData(JobPriority.High)]
+    [InlineData(JobPriority.Medium)]
     [InlineData(JobPriority.Low)]
     public async Task TheEditFormHasAPriorityDropdownShowingTheJobsPriority(JobPriority priority)
     {
