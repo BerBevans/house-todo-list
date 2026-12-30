@@ -14,7 +14,7 @@ One ASP.NET Core app (Razor Pages, rendered on the server) stores the house's jo
 
 | Project | Contains | May reference |
 | --- | --- | --- |
-| `HouseTodoList.Core` | Domain (`House`, `Member`, `Job`), use cases, and the ports they need (repositories) | nothing in the solution; no EF Core, SQLite, ASP.NET Core, token libraries or `HttpClient` |
+| `HouseTodoList.Core` | Domain (`House`, `Member`, `Job`, `Area`), use cases, and the ports they need (repositories) | nothing in the solution; no EF Core, SQLite, ASP.NET Core, token libraries or `HttpClient` |
 | `HouseTodoList.Adapters` | EF Core `DbContext`, repositories, migrations, and the extension methods that register and migrate storage | Core; no ASP.NET Core |
 | `HouseTodoList.Web` | Razor Pages, Access token validation, and the composition root `HouseTodoList.Web.Program` | Core; Adapters only from `Program`; never EF Core or SQLite |
 | `HouseTodoList.UnitTests` | Sociable tests of Core and Web, with the repositories and clock faked | Core, Web, `HouseTodoList.TestIssuer`, `HouseTodoList.StubIssuer` |
@@ -40,10 +40,10 @@ The architecture tests in `HouseTodoList.ArchitectureTests` enforce these rules.
 
 One SQLite file on a Docker volume, with the ASP.NET Data Protection keys (for anti-forgery tokens) beside it.
 
-- Tables: `Houses` (one row, seeded), `Members` (house, email, role), `Jobs` (GUID id, house, title, description, done flag, created time, priority).
+- Tables: `Houses` (one row, seeded), `Members` (house, email, role), `Jobs` (GUID id, house, title, description, done flag, created time, priority), `Areas` (GUID id, house, name).
 - Every row carries a `HouseId`, and every query is scoped to the signed-in member's house (ADR 0005).
 - Schema changes are EF Core migrations in `HouseTodoList.Adapters`, applied at startup.
-- Later features (areas, sub-tasks, statuses, links, assignment) arrive as additive migrations. Nothing is added for them in advance.
+- Later features (a job's area, sub-tasks, statuses, links, assignment) arrive as additive migrations. Nothing is added for them in advance.
 
 ## Cross-cutting
 
