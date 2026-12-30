@@ -51,7 +51,7 @@ public sealed class DoneJobPageTests : IAsyncLifetime, IDisposable
         var undo = Assert.Single(TestForms.FormsWithButton(done, "Undo Fix the leaking tap"));
         Assert.Equal(["job", TestForms.TokenField], undo.Hidden.Select(field => field.Key));
         Assert.Matches("<main>\\s*<h1>Jobs</h1>\\s*<form\\b", page);
-        Assert.Matches("</form>\\s*<ul class=\"jobs\" id=\"open-jobs\">", page);
+        Assert.Matches("</form>\\s*<a class=\"areas-link\" href=\"/areas\">Areas</a>\\s*<ul class=\"jobs\" id=\"open-jobs\">", page);
     }
 
     [Fact]
@@ -150,7 +150,7 @@ public sealed class DoneJobPageTests : IAsyncLifetime, IDisposable
         Assert.Equal("/", response.Headers.Location?.OriginalString);
         Assert.Equal([tap with { Done = true }], await jobs.ListAsync(houseId));
         Assert.Matches("<main>\\s*<h1>Jobs</h1>\\s*<form\\b", page);
-        Assert.Matches("</form>\\s*<p id=\"no-open-jobs\">", page);
+        Assert.Matches("</form>\\s*<a class=\"areas-link\" href=\"/areas\">Areas</a>\\s*<p id=\"no-open-jobs\">", page);
     }
 
     [Theory]

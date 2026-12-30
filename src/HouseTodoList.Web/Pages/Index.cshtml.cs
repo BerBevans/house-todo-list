@@ -43,13 +43,13 @@ internal sealed class IndexModel(HouseMembership membership, IJobRepository jobs
 
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
-        var houseId = await HouseOfMemberAsync(cancellationToken).ConfigureAwait(false);
+        var houseId = await membership.HouseOfMemberAsync(User, cancellationToken).ConfigureAwait(false);
         Jobs = await jobs.ListAsync(houseId, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
     {
-        var houseId = await HouseOfMemberAsync(cancellationToken).ConfigureAwait(false);
+        var houseId = await membership.HouseOfMemberAsync(User, cancellationToken).ConfigureAwait(false);
         var result = await addJob.AddAsync(houseId, Title, Description, Priority, cancellationToken).ConfigureAwait(false);
         if (result.Problems.Count == 0)
         {
@@ -71,7 +71,7 @@ internal sealed class IndexModel(HouseMembership membership, IJobRepository jobs
             return NotFound();
         }
 
-        var houseId = await HouseOfMemberAsync(cancellationToken).ConfigureAwait(false);
+        var houseId = await membership.HouseOfMemberAsync(User, cancellationToken).ConfigureAwait(false);
         var deleted = await jobs.DeleteAsync(houseId, jobId, cancellationToken).ConfigureAwait(false);
         return deleted ? RedirectToPage() : NotFound();
     }
@@ -84,7 +84,7 @@ internal sealed class IndexModel(HouseMembership membership, IJobRepository jobs
             return NotFound();
         }
 
-        var houseId = await HouseOfMemberAsync(cancellationToken).ConfigureAwait(false);
+        var houseId = await membership.HouseOfMemberAsync(User, cancellationToken).ConfigureAwait(false);
         var marked = await jobs.MarkDoneAsync(houseId, jobId, cancellationToken).ConfigureAwait(false);
         return marked ? RedirectToPage() : NotFound();
     }
@@ -97,7 +97,7 @@ internal sealed class IndexModel(HouseMembership membership, IJobRepository jobs
             return NotFound();
         }
 
-        var houseId = await HouseOfMemberAsync(cancellationToken).ConfigureAwait(false);
+        var houseId = await membership.HouseOfMemberAsync(User, cancellationToken).ConfigureAwait(false);
         var reopened = await jobs.ReopenAsync(houseId, jobId, cancellationToken).ConfigureAwait(false);
         return reopened ? RedirectToPage() : NotFound();
     }
@@ -105,12 +105,8 @@ internal sealed class IndexModel(HouseMembership membership, IJobRepository jobs
     /// <summary>Deletes the done jobs of the member's house, however many there are.</summary>
     public async Task<IActionResult> OnPostClearDoneAsync(CancellationToken cancellationToken)
     {
-        var houseId = await HouseOfMemberAsync(cancellationToken).ConfigureAwait(false);
+        var houseId = await membership.HouseOfMemberAsync(User, cancellationToken).ConfigureAwait(false);
         await jobs.ClearDoneAsync(houseId, cancellationToken).ConfigureAwait(false);
         return RedirectToPage();
     }
-
-    /// <summary>The signed-in member's house. The membership gate has already refused anyone who isn't a member, so there is always one.</summary>
-    private async Task<HouseId> HouseOfMemberAsync(CancellationToken cancellationToken) =>
-        (await membership.FindMemberAsync(AccessAuthentication.EmailOf(User)!, cancellationToken).ConfigureAwait(false))!.HouseId;
 }

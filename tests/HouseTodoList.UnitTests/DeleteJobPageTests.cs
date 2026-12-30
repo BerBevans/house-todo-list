@@ -48,7 +48,7 @@ public sealed class DeleteJobPageTests : IAsyncLifetime, IDisposable
         Assert.DoesNotContain("Fix the leaking tap", page, StringComparison.Ordinal);
         Assert.Contains("Buy new bath", page, StringComparison.Ordinal);
         Assert.Matches("<main>\\s*<h1>Jobs</h1>\\s*<form\\b", page);
-        Assert.Matches("</form>\\s*<ul class=\"jobs\" id=\"open-jobs\">", page);
+        Assert.Matches("</form>\\s*<a class=\"areas-link\" href=\"/areas\">Areas</a>\\s*<ul class=\"jobs\" id=\"open-jobs\">", page);
     }
 
     [Fact]

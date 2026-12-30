@@ -50,7 +50,7 @@ internal sealed class EditJobModel(HouseMembership membership, IJobRepository jo
             return NotFound();
         }
 
-        var job = await jobs.FindAsync(await HouseOfMemberAsync(cancellationToken).ConfigureAwait(false), jobId, cancellationToken).ConfigureAwait(false);
+        var job = await jobs.FindAsync(await membership.HouseOfMemberAsync(User, cancellationToken).ConfigureAwait(false), jobId, cancellationToken).ConfigureAwait(false);
         if (job is null)
         {
             return NotFound();
@@ -74,7 +74,7 @@ internal sealed class EditJobModel(HouseMembership membership, IJobRepository jo
             return NotFound();
         }
 
-        var houseId = await HouseOfMemberAsync(cancellationToken).ConfigureAwait(false);
+        var houseId = await membership.HouseOfMemberAsync(User, cancellationToken).ConfigureAwait(false);
         var result = await editJob.EditAsync(houseId, jobId, Title, Description, Priority, cancellationToken).ConfigureAwait(false);
         if (!result.Found)
         {
@@ -107,8 +107,4 @@ internal sealed class EditJobModel(HouseMembership membership, IJobRepository jo
     }
 
     private bool TryReadJobId(out JobId jobId) => JobId.TryParse(RouteData.Values["id"] as string, out jobId);
-
-    /// <summary>The signed-in member's house. The membership gate has already refused anyone who isn't a member, so there is always one.</summary>
-    private async Task<HouseId> HouseOfMemberAsync(CancellationToken cancellationToken) =>
-        (await membership.FindMemberAsync(AccessAuthentication.EmailOf(User)!, cancellationToken).ConfigureAwait(false))!.HouseId;
 }

@@ -1,0 +1,26 @@
+@page "/areas"
+@model AreasModel
+<h1>Areas</h1>
+<form method="post">
+    <label for="Name">Name</label>
+    <input id="Name" name="Name" type="text" value="@Model.Name" autocomplete="off" aria-describedby="@(Model.NameMessage is null ? null : "Name-error")">
+    @if (Model.NameMessage is not null)
+    {
+        <p id="Name-error" class="error" role="alert">@Model.NameMessage</p>
+    }
+    <button type="submit">Add area</button>
+</form>
+@if (Model.Areas.Count == 0)
+{
+    <p id="no-areas">No areas yet.</p>
+}
+else
+{
+    <ul class="areas" id="areas">
+        @foreach (var area in Model.Areas)
+        {
+            <li class="area-name">@area.Name</li>
+        }
+    </ul>
+}
+<a class="back-link" href="/">Back to the jobs</a>
