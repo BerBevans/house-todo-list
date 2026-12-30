@@ -43,7 +43,7 @@ public sealed class ClearDoneJobsPageTests : IAsyncLifetime, IDisposable
         Assert.Equal(HttpStatusCode.Found, response.StatusCode);
         Assert.Equal("/", response.Headers.Location?.OriginalString);
         Assert.Equal([bath], await jobs.ListAsync(houseId));
-        Assert.Matches("</form>\\s*<ul class=\"jobs\" id=\"open-jobs\">\\s*<li>\\s*<div class=\"job-title\">Buy new bath</div>", page);
+        Assert.Matches("</form>\\s*<a class=\"areas-link\" href=\"/areas\">Areas</a>\\s*<ul class=\"jobs\" id=\"open-jobs\">\\s*<li>\\s*<div class=\"job-title\">Buy new bath</div>", page);
         Assert.Single(Regex.Matches(page, "<li>"));
         Assert.DoesNotContain("done-heading", page, StringComparison.Ordinal);
         Assert.DoesNotContain("done-jobs", page, StringComparison.Ordinal);
