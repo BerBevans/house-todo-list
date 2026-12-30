@@ -29,6 +29,7 @@ public static class StorageExtensions
         services.AddScoped<IHouseRepository, HouseRepository>();
         services.AddScoped<IMemberRepository, MemberRepository>();
         services.AddScoped<IJobRepository, JobRepository>();
+        services.AddScoped<IAreaRepository, AreaRepository>();
         return services;
     }
 

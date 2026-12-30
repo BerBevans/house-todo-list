@@ -22,6 +22,8 @@ public sealed class HouseTodoListDbContext(DbContextOptions<HouseTodoListDbConte
 
     private static readonly ValueConverter<JobId, Guid> JobIdConverter = new(id => id.Value, value => new JobId(value));
 
+    private static readonly ValueConverter<AreaId, Guid> AreaIdConverter = new(id => id.Value, value => new AreaId(value));
+
     private static readonly ValueConverter<DateTimeOffset, long> UtcTicksConverter = new(time => time.UtcTicks, ticks => new DateTimeOffset(ticks, TimeSpan.Zero));
 
     /// <summary>The houses; one row for now.</summary>
@@ -32,6 +34,9 @@ public sealed class HouseTodoListDbContext(DbContextOptions<HouseTodoListDbConte
 
     /// <summary>The jobs of every house.</summary>
     public DbSet<Job> Jobs => Set<Job>();
+
+    /// <summary>The areas of every house.</summary>
+    public DbSet<Area> Areas => Set<Area>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -68,6 +73,17 @@ public sealed class HouseTodoListDbContext(DbContextOptions<HouseTodoListDbConte
             member.Property(m => m.Email).IsRequired().HasMaxLength(EmailMaxLength).UseCollation("NOCASE");
             member.Property(m => m.Role).IsRequired().HasConversion<string>().HasMaxLength(RoleMaxLength);
             member.HasIndex(m => new { m.HouseId, m.Email }).IsUnique();
+        });
+
+        modelBuilder.Entity<Area>(area =>
+        {
+            area.ToTable("Areas");
+            area.HasKey(a => a.Id);
+            area.Property(a => a.Id).HasConversion(AreaIdConverter);
+            area.Property(a => a.HouseId).HasConversion(HouseIdConverter);
+            area.HasOne<House>().WithMany().HasForeignKey(a => a.HouseId).IsRequired();
+            area.Property(a => a.Name).IsRequired().HasMaxLength(Area.NameMaxLength).UseCollation("NOCASE");
+            area.HasIndex(a => new { a.HouseId, a.Name }).IsUnique();
         });
     }
 }
