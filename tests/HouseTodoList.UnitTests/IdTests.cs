@@ -23,6 +23,12 @@ public sealed class IdTests
     }
 
     [Fact]
+    public void TwoNewAreaIdsAreNeverEqual()
+    {
+        Assert.NotEqual(AreaId.New(), AreaId.New());
+    }
+
+    [Fact]
     public void TheTextOfAGuidParsesToThatJobId()
     {
         var expected = JobId.New();
