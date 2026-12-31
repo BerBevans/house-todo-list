@@ -195,6 +195,45 @@ public sealed partial class JobStorageTests
         Assert.Equal(renamed, reopened);
     }
 
+    [Fact]
+    public async Task AnUpdateWritesTheAreaOnlyAsAskedAndOnlyForAnOpenJobOfTheHouse()
+    {
+        var houseB = HouseId.New();
+        var first = new Area(AreaId.New(), houseId, "Garden");
+        var second = new Area(AreaId.New(), houseId, "Shed");
+        var areaB = new Area(AreaId.New(), houseB, "Garden");
+        var open = new Job(JobId.New(), houseId, "open in A", DateTimeOffset.UnixEpoch, AreaId: first.Id);
+        var done = new Job(JobId.New(), houseId, "done in A", DateTimeOffset.UnixEpoch.AddHours(1), Done: true, AreaId: first.Id);
+        var theirs = new Job(JobId.New(), houseB, "open in B", DateTimeOffset.UnixEpoch, AreaId: areaB.Id);
+
+        var (matched, afterSet, afterKeep, afterClear) = await RunAsync(async (db, jobs) =>
+        {
+            db.Houses.Add(new House(houseB, "Next door"));
+            await db.SaveChangesAsync().ConfigureAwait(false);
+            await AddAreasAsync(db, first, second, areaB).ConfigureAwait(false);
+            await jobs.AddAsync(open).ConfigureAwait(false);
+            await jobs.AddAsync(done).ConfigureAwait(false);
+            await jobs.AddAsync(theirs).ConfigureAwait(false);
+            var to = AreaChange.To(second.Id);
+            List<bool> results = [await jobs.UpdateAsync(houseId, open.Id, "set", "note", area: to).ConfigureAwait(false)];
+            var set = await jobs.FindAsync(houseId, open.Id).ConfigureAwait(false);
+            results.Add(await jobs.UpdateAsync(houseId, open.Id, "kept", "kept note", JobPriority.Low).ConfigureAwait(false));
+            var keep = await jobs.FindAsync(houseId, open.Id).ConfigureAwait(false);
+            results.Add(await jobs.UpdateAsync(houseId, open.Id, "cleared", null, area: AreaChange.To(null)).ConfigureAwait(false));
+            results.Add(await jobs.UpdateAsync(houseId, done.Id, "new", "note", JobPriority.High, to).ConfigureAwait(false));
+            results.Add(await jobs.UpdateAsync(houseId, theirs.Id, "new", "note", JobPriority.High, to).ConfigureAwait(false));
+            Job[] stored = [.. await jobs.ListAsync(houseId).ConfigureAwait(false), .. await jobs.ListAsync(houseB).ConfigureAwait(false)];
+            return (results, set, keep, stored);
+        }).ConfigureAwait(true);
+
+        var wasSet = open with { Title = "set", Description = "note", AreaId = second.Id };
+        var wasKept = wasSet with { Title = "kept", Description = "kept note", Priority = JobPriority.Low };
+        Assert.Equal([true, true, true, false, false], matched);
+        Assert.Equal(wasSet, afterSet);
+        Assert.Equal(wasKept, afterKeep);
+        Assert.Equal([done, wasKept with { Title = "cleared", Description = null, AreaId = null }, theirs], afterClear);
+    }
+
     private static async Task AddAreasAsync(HouseTodoListDbContext db, params Area[] toAdd)
     {
         var areas = new AreaRepository(db);

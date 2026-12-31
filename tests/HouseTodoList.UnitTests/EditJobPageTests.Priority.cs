@@ -22,6 +22,7 @@ public sealed partial class EditJobPageTests
         Assert.Matches(
             "</textarea>\\s*<label for=\"Priority\">Priority</label>\\s*<select id=\"Priority\" name=\"Priority\">\\s*"
             + "<option value=\"High\"[^>]*>High</option>\\s*<option value=\"Medium\"[^>]*>Medium</option>\\s*<option value=\"Low\"[^>]*>Low</option>\\s*"
+            + "</select>\\s*<label for=\"Area\">Area</label>\\s*<select id=\"Area\" name=\"Area\">\\s*<option value=\"\"[^>]*>Whole house</option>\\s*"
             + "</select>\\s*<button type=\"submit\">Save changes</button>",
             page);
         Assert.Equal([priority.ToString()], SelectedIn(page));
@@ -180,7 +181,7 @@ public sealed partial class EditJobPageTests
     }
 
     private static IEnumerable<string> SelectedIn(string page) =>
-        Regex.Matches(page, "<option value=\"(\\w+)\" selected=\"selected\">").Select(option => option.Groups[1].Value);
+        Regex.Matches(JobsPageTests.Dropdown(page, "Priority"), "<option value=\"(\\w+)\" selected=\"selected\">").Select(option => option.Groups[1].Value);
 
     private async Task<Job> AddWithPriority(string title, JobPriority priority, int hours = -1)
     {

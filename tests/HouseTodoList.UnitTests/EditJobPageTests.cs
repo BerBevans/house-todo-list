@@ -19,7 +19,7 @@ public sealed partial class EditJobPageTests : IAsyncLifetime, IDisposable
     public async Task InitializeAsync()
     {
         app = await AccessApp.StartWithServicesAsync(
-            services => services.AddSingleton<IJobRepository>(jobs),
+            services => services.AddSingleton<IJobRepository>(jobs).AddSingleton<IAreaRepository>(areas),
             web => web.MapGet(HousePath, async (IHouseRepository houses) => (await houses.GetHouseAsync().ConfigureAwait(false)).Id.Value),
             [.. AccessApp.Settings(), .. AccessApp.OwnerSettings, $"--Members:1:Email={OtherOwner}", "--Members:1:Role=Owner"]).ConfigureAwait(false);
         using var response = await app.SendWithTokenAsync(HousePath, app.Token()).ConfigureAwait(false);

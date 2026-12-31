@@ -13,10 +13,10 @@ public interface IJobRepository
     Task<Job?> FindAsync(HouseId houseId, JobId jobId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Replaces the title and description of the house's open job with this ID, and its priority too when one is given.
-    /// False when the house has no open job with it.
+    /// Replaces the title and description of the house's open job with this ID, its priority too when one is given,
+    /// and its area as <paramref name="area"/> says. False when the house has no open job with it.
     /// </summary>
-    Task<bool> UpdateAsync(HouseId houseId, JobId jobId, string title, string? description, JobPriority? priority = null, CancellationToken cancellationToken = default);
+    Task<bool> UpdateAsync(HouseId houseId, JobId jobId, string title, string? description, JobPriority? priority = null, AreaChange area = default, CancellationToken cancellationToken = default);
 
     /// <summary>Marks the house's job with this ID done, whether or not it already is. False when the house has none.</summary>
     Task<bool> MarkDoneAsync(HouseId houseId, JobId jobId, CancellationToken cancellationToken = default);

@@ -50,14 +50,14 @@ internal sealed class FakeJobRepository : IJobRepository
         }
     }
 
-    public Task<bool> UpdateAsync(HouseId houseId, JobId jobId, string title, string? description, JobPriority? priority = null, CancellationToken cancellationToken = default)
+    public Task<bool> UpdateAsync(HouseId houseId, JobId jobId, string title, string? description, JobPriority? priority = null, AreaChange area = default, CancellationToken cancellationToken = default)
     {
         lock (jobs)
         {
             var index = jobs.FindIndex(j => j.HouseId == houseId && j.Id == jobId && !j.Done);
             if (index >= 0)
             {
-                jobs[index] = jobs[index] with { Title = title, Description = description, Priority = priority ?? jobs[index].Priority };
+                jobs[index] = jobs[index] with { Title = title, Description = description, Priority = priority ?? jobs[index].Priority, AreaId = area.Replaces ? area.AreaId : jobs[index].AreaId };
             }
 
             return Task.FromResult(index >= 0);
