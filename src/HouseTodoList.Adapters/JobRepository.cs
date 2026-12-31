@@ -18,7 +18,7 @@ public sealed class JobRepository(HouseTodoListDbContext db) : IJobRepository
     public async Task<Job?> FindAsync(HouseId houseId, JobId jobId, CancellationToken cancellationToken = default) =>
         await db.Jobs.AsNoTracking().SingleOrDefaultAsync(j => j.HouseId == houseId && j.Id == jobId, cancellationToken).ConfigureAwait(false);
 
-    public async Task<bool> UpdateAsync(HouseId houseId, JobId jobId, string title, string? description, JobPriority? priority = null, CancellationToken cancellationToken = default) =>
+    public async Task<bool> UpdateAsync(HouseId houseId, JobId jobId, string title, string? description, JobPriority? priority = null, AreaChange area = default, CancellationToken cancellationToken = default) =>
         await db.Jobs.Where(j => j.HouseId == houseId && j.Id == jobId && !j.Done)
             .ExecuteUpdateAsync(
                 set =>
@@ -27,6 +27,11 @@ public sealed class JobRepository(HouseTodoListDbContext db) : IJobRepository
                     if (priority is { } chosen)
                     {
                         set.SetProperty(j => j.Priority, chosen);
+                    }
+
+                    if (area.Replaces)
+                    {
+                        set.SetProperty(j => j.AreaId, area.AreaId);
                     }
                 },
                 cancellationToken)

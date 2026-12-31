@@ -142,14 +142,14 @@ public sealed partial class JobsPageTests
 
     private static string AreaField(string page) => Field(page, "<select[^>]*\\bid=\"Area\"[^>]*>");
 
-    private static string Dropdown(string page, string id) =>
+    internal static string Dropdown(string page, string id) =>
         Assert.Single(Regex.Matches(page, $"<select[^>]*\\bid=\"{id}\"[^>]*>.*?</select>", RegexOptions.Singleline)).Value;
 
-    private static IEnumerable<string> Options(string page, string id) =>
+    internal static IEnumerable<string> Options(string page, string id) =>
         Regex.Matches(Dropdown(page, id), "<option value=\"([^\"]*)\"[^>]*>([^<]*)</option>")
             .Select(option => $"{option.Groups[1].Value}={option.Groups[2].Value}");
 
-    private static string Selected(string page, string id) =>
+    internal static string Selected(string page, string id) =>
         Assert.Single(Regex.Matches(Dropdown(page, id), "<option value=\"([^\"]*)\" selected=\"selected\">")).Groups[1].Value;
 
     private async Task<string> AddArea(string name)
