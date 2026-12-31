@@ -1,3 +1,4 @@
+using HouseTodoList.Adapters;
 using HouseTodoList.Core;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -10,10 +11,10 @@ public sealed partial class JobStorageTests
     public async Task AJobAddedOrMadeWithNoPriorityIsStoredAsMedium()
     {
         var made = new Job(JobId.New(), houseId, "made", DateTimeOffset.UnixEpoch);
-        await RunAsync(async (_, jobs) =>
+        await RunAsync(async (db, jobs) =>
         {
             await jobs.AddAsync(made).ConfigureAwait(false);
-            return await new AddJob(jobs, TimeProvider.System).AddAsync(houseId, "added", null).ConfigureAwait(false);
+            return await new AddJob(jobs, new AreaRepository(db), TimeProvider.System).AddAsync(houseId, "added", null).ConfigureAwait(false);
         }).ConfigureAwait(true);
 
         var (listed, stored) = await RunAsync(async (db, jobs) =>

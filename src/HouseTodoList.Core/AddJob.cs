@@ -1,27 +1,36 @@
 namespace HouseTodoList.Core;
 
-/// <summary>Adds a job to a house's list from the title and description a member typed and the priority they chose.</summary>
-public sealed class AddJob(IJobRepository jobs, TimeProvider clock)
+/// <summary>Adds a job to a house's list from the title and description a member typed and the priority and area they chose.</summary>
+public sealed class AddJob(IJobRepository jobs, IAreaRepository areas, TimeProvider clock)
 {
     /// <summary>
-    /// Checks the title and the description with <see cref="JobText.Check"/> and the priority with
-    /// <see cref="PostedPriority.Read"/> and, when there is no problem, stores a new job of the house,
-    /// holding the tidied text and the priority, created at the clock's time.
+    /// Checks the title and the description with <see cref="JobText.Check"/>, the priority with
+    /// <see cref="PostedPriority.Read"/> and the area with <see cref="PostedArea.TryRead"/> against the house's
+    /// areas and, when there is no problem, stores a new job of the house, holding the tidied text, the priority
+    /// and the area, created at the clock's time.
     /// </summary>
-    public async Task<AddJobResult> AddAsync(HouseId houseId, string? title, string? description, string? priority = null, CancellationToken cancellationToken = default)
+    public async Task<AddJobResult> AddAsync(HouseId houseId, string? title, string? description, string? priority = null, string? area = null, CancellationToken cancellationToken = default)
     {
         var check = JobText.Check(title, description);
-        if (PostedPriority.Read(priority) is not { } chosen)
+        var problems = new List<JobProblem>(check.Problems);
+        var chosenPriority = PostedPriority.Read(priority);
+        if (chosenPriority is null)
         {
-            return new AddJobResult([.. check.Problems, JobProblem.PriorityInvalid], null);
+            problems.Add(JobProblem.PriorityInvalid);
         }
 
-        if (check.Problems.Count > 0)
+        var houseAreas = await areas.ListAsync(houseId, cancellationToken).ConfigureAwait(false);
+        if (!PostedArea.TryRead(area, houseAreas, out var areaId))
         {
-            return new AddJobResult(check.Problems, null);
+            problems.Add(JobProblem.AreaInvalid);
         }
 
-        var job = new Job(JobId.New(), houseId, check.Title, clock.GetUtcNow(), check.Description, Priority: chosen);
+        if (problems.Count > 0)
+        {
+            return new AddJobResult(problems, null);
+        }
+
+        var job = new Job(JobId.New(), houseId, check.Title, clock.GetUtcNow(), check.Description, Priority: chosenPriority.GetValueOrDefault(), AreaId: areaId);
         await jobs.AddAsync(job, cancellationToken).ConfigureAwait(false);
         return new AddJobResult([], job);
     }

@@ -24,6 +24,18 @@
     {
         <p id="Priority-error" class="error" role="alert">@Model.PriorityMessage</p>
     }
+    <label for="Area">Area</label>
+    <select id="Area" name="Area" aria-describedby="@(Model.AreaMessage is null ? null : "Area-error")">
+        <option value="" selected="@(Model.SelectedArea is null)">Whole house</option>
+        @foreach (var area in Model.Areas)
+        {
+            <option value="@area.Id.Value.ToString()" selected="@(Model.SelectedArea == area.Id)">@area.Name</option>
+        }
+    </select>
+    @if (Model.AreaMessage is not null)
+    {
+        <p id="Area-error" class="error" role="alert">@Model.AreaMessage</p>
+    }
     <button type="submit">Add job</button>
 </form>
 <a class="areas-link" href="/areas">Areas</a>

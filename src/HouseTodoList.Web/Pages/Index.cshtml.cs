@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace HouseTodoList.Web.Pages;
 
 /// <summary>The home page: a form that adds a job, the open jobs, each with buttons that mark it done or delete it, and the done jobs, each with a button that brings it back, under one button that deletes them all.</summary>
-internal sealed class IndexModel(HouseMembership membership, IJobRepository jobs, AddJob addJob) : PageModel
+internal sealed class IndexModel(HouseMembership membership, IJobRepository jobs, IAreaRepository areas, AddJob addJob) : PageModel
 {
     /// <summary>What the member typed in "Title", kept as typed when the add is refused.</summary>
     [BindProperty]
@@ -26,6 +26,17 @@ internal sealed class IndexModel(HouseMembership membership, IJobRepository jobs
     /// <summary>The priority the dropdown shows selected: the posted one when it is valid, otherwise Medium.</summary>
     public JobPriority SelectedPriority => PostedPriority.Read(Priority) ?? JobPriority.Medium;
 
+    /// <summary>What "Area" posted: null when the form had no such field, and an empty value stays empty.</summary>
+    [BindProperty]
+    [DisplayFormat(ConvertEmptyStringToNull = false)]
+    public string? Area { get; set; }
+
+    /// <summary>The member's house's areas, which the dropdown offers after "Whole house".</summary>
+    public IReadOnlyList<Area> Areas { get; private set; } = [];
+
+    /// <summary>The area the dropdown shows selected: the posted one when it is valid, otherwise null for "Whole house".</summary>
+    public AreaId? SelectedArea => PostedArea.TryRead(Area, Areas, out var areaId) ? areaId : null;
+
     /// <summary>The member's house's jobs, in priority order and oldest first within a priority.</summary>
     public IReadOnlyList<Job> Jobs { get; private set; } = [];
 
@@ -41,16 +52,19 @@ internal sealed class IndexModel(HouseMembership membership, IJobRepository jobs
     /// <summary>Why the last add was refused because of the priority, or null.</summary>
     public string? PriorityMessage { get; private set; }
 
+    /// <summary>Why the last add was refused because of the area, or null.</summary>
+    public string? AreaMessage { get; private set; }
+
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
         var houseId = await membership.HouseOfMemberAsync(User, cancellationToken).ConfigureAwait(false);
-        Jobs = await jobs.ListAsync(houseId, cancellationToken).ConfigureAwait(false);
+        await LoadAsync(houseId, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
     {
         var houseId = await membership.HouseOfMemberAsync(User, cancellationToken).ConfigureAwait(false);
-        var result = await addJob.AddAsync(houseId, Title, Description, Priority, cancellationToken).ConfigureAwait(false);
+        var result = await addJob.AddAsync(houseId, Title, Description, Priority, Area, cancellationToken).ConfigureAwait(false);
         if (result.Problems.Count == 0)
         {
             return RedirectToPage();
@@ -59,8 +73,15 @@ internal sealed class IndexModel(HouseMembership membership, IJobRepository jobs
         TitleMessage = JobMessages.ForTitle(result.Problems);
         DescriptionMessage = JobMessages.ForDescription(result.Problems);
         PriorityMessage = JobMessages.ForInvalidPriority(result.Problems);
-        Jobs = await jobs.ListAsync(houseId, cancellationToken).ConfigureAwait(false);
+        AreaMessage = JobMessages.ForInvalidArea(result.Problems);
+        await LoadAsync(houseId, cancellationToken).ConfigureAwait(false);
         return Page();
+    }
+
+    private async Task LoadAsync(HouseId houseId, CancellationToken cancellationToken)
+    {
+        Jobs = await jobs.ListAsync(houseId, cancellationToken).ConfigureAwait(false);
+        Areas = await areas.ListAsync(houseId, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Deletes the member's house's job whose ID the row's form posted.</summary>

@@ -7,6 +7,7 @@ public sealed partial class AddJobTests
     private static readonly DateTimeOffset Now = new(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
 
     private readonly FakeJobRepository jobs = new();
+    private readonly FakeAreaRepository areas = new();
     private readonly HouseId houseId = HouseId.New();
 
     [Fact]
@@ -147,7 +148,7 @@ public sealed partial class AddJobTests
     }
 
     private Task<AddJobResult> AddAsync(string? title, string? description = null) =>
-        new AddJob(jobs, new FixedClock(Now)).AddAsync(houseId, title, description);
+        new AddJob(jobs, areas, new FixedClock(Now)).AddAsync(houseId, title, description);
 
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider
     {
