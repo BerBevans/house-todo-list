@@ -51,7 +51,7 @@ public sealed class DoneJobPageTests : IAsyncLifetime, IDisposable
         var undo = Assert.Single(TestForms.FormsWithButton(done, "Undo Fix the leaking tap"));
         Assert.Equal(["job", TestForms.TokenField], undo.Hidden.Select(field => field.Key));
         Assert.Matches("<main>\\s*<h1>Jobs</h1>\\s*<form\\b", page);
-        Assert.Matches("</form>\\s*<a class=\"areas-link\" href=\"/areas\">Areas</a>\\s*<ul class=\"jobs\" id=\"open-jobs\">", page);
+        Assert.Matches("</form>\\s*<a class=\"areas-link\" href=\"/areas\">Areas</a>\\s*<h2 id=\"open-heading\">Open jobs</h2>\\s*<section id=\"open-jobs\">", page);
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public sealed class DoneJobPageTests : IAsyncLifetime, IDisposable
 
         Assert.Equal(["Paint hall", "Mend gutter"], TitlesIn(page, "open-jobs"));
         Assert.Equal(["Sweep yard", "Clean oven"], TitlesIn(page, "done-jobs"));
-        Assert.Matches("</ul>\\s*<h2 id=\"done-heading\">Done jobs</h2>\\s*<form[^>]*handler=ClearDone\">(?:(?!</form>).)*</form>\\s*<ul class=\"jobs\" id=\"done-jobs\">", page.ReplaceLineEndings(" "));
+        Assert.Matches("</section>\\s*<h2 id=\"done-heading\">Done jobs</h2>\\s*<form[^>]*handler=ClearDone\">(?:(?!</form>).)*</form>\\s*<section id=\"done-jobs\">", page.ReplaceLineEndings(" "));
         Assert.Contains("<div class=\"job-description\">Washer is worn.</div>", ListWithId(page, "done-jobs"), StringComparison.Ordinal);
     }
 

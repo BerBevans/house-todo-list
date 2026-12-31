@@ -184,10 +184,9 @@ public sealed partial class JobsPageTests : IAsyncLifetime, IDisposable
 
         Assert.Equal(HttpStatusCode.Found, response.StatusCode);
         Assert.Equal("/", response.Headers.Location?.OriginalString);
-        Assert.Contains(
-            "<div class=\"job-title\">Fix the leaking tap</div>\n                    <div class=\"job-priority\">Medium priority</div>\n                        <div class=\"job-description\">Washer is worn. Check the stopcock too.</div>",
-            page.ReplaceLineEndings("\n"),
-            StringComparison.Ordinal);
+        Assert.Matches(
+            "<div class=\"job-title\">Fix the leaking tap</div>\\s*<div class=\"job-priority\">Medium priority</div>\\s*<div class=\"job-description\">Washer is worn\\. Check the stopcock too\\.</div>",
+            page);
         Assert.Equal("Washer is worn. Check the stopcock too.", Assert.Single(await jobs.ListAsync(houseId)).Description);
     }
 
@@ -493,9 +492,8 @@ public sealed partial class JobsPageTests : IAsyncLifetime, IDisposable
 
     private static string Row(string page, string listId, string title)
     {
-        var list = Regex.Match(page, $"<ul class=\"jobs\" id=\"{listId}\">(.*?)</ul>", RegexOptions.Singleline).Groups[1].Value;
         return Assert.Single(
-            Regex.Matches(list, "<li>(.*?)</li>", RegexOptions.Singleline).Select(row => row.Value),
+            Regex.Matches(JobLists.ListWithId(page, listId), "<li>(.*?)</li>", RegexOptions.Singleline).Select(row => row.Value),
             row => row.Contains($">{title}</div>", StringComparison.Ordinal));
     }
 
