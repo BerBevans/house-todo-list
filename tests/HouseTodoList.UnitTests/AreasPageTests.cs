@@ -36,7 +36,7 @@ public sealed class AreasPageTests : IAsyncLifetime, IDisposable
 
     [Theory]
     [InlineData(null, "<p>No jobs yet.</p>")]
-    [InlineData(false, "<ul class=\"jobs\" id=\"open-jobs\">")]
+    [InlineData(false, "<h2 id=\"open-heading\">Open jobs</h2>")]
     [InlineData(true, "<p id=\"no-open-jobs\">")]
     public async Task TheJobsPageLinksToTheAreasBetweenTheAddFormAndTheJobs(bool? done, string follows)
     {

@@ -43,7 +43,7 @@ public sealed class ClearDoneJobsPageTests : IAsyncLifetime, IDisposable
         Assert.Equal(HttpStatusCode.Found, response.StatusCode);
         Assert.Equal("/", response.Headers.Location?.OriginalString);
         Assert.Equal([bath], await jobs.ListAsync(houseId));
-        Assert.Matches("</form>\\s*<a class=\"areas-link\" href=\"/areas\">Areas</a>\\s*<ul class=\"jobs\" id=\"open-jobs\">\\s*<li>\\s*<div class=\"job-title\">Buy new bath</div>", page);
+        Assert.Matches("</form>\\s*<a class=\"areas-link\" href=\"/areas\">Areas</a>\\s*<h2 id=\"open-heading\">Open jobs</h2>\\s*<section id=\"open-jobs\">\\s*<h3 class=\"area-name\">Whole house</h3>\\s*<ul class=\"jobs\">\\s*<li>\\s*<div class=\"job-title\">Buy new bath</div>", page);
         Assert.Single(Regex.Matches(page, "<li>"));
         Assert.DoesNotContain("done-heading", page, StringComparison.Ordinal);
         Assert.DoesNotContain("done-jobs", page, StringComparison.Ordinal);
@@ -76,7 +76,7 @@ public sealed class ClearDoneJobsPageTests : IAsyncLifetime, IDisposable
 
         Assert.Single(Regex.Matches(page, ButtonName));
         Assert.Matches(
-            "<h2 id=\"done-heading\">Done jobs</h2>\\s*<form method=\"post\" action=\"/\\?handler=ClearDone\">\\s*<button type=\"submit\" class=\"job-clear\">Clear done jobs</button>\\s*<input name=\"__RequestVerificationToken\"[^>]*>\\s*</form>\\s*<ul class=\"jobs\" id=\"done-jobs\">",
+            "<h2 id=\"done-heading\">Done jobs</h2>\\s*<form method=\"post\" action=\"/\\?handler=ClearDone\">\\s*<button type=\"submit\" class=\"job-clear\">Clear done jobs</button>\\s*<input name=\"__RequestVerificationToken\"[^>]*>\\s*</form>\\s*<section id=\"done-jobs\">",
             page);
         var form = Assert.Single(TestForms.FormsWithButton(page, ButtonName));
         Assert.Equal(TestForms.TokenField, Assert.Single(form.Hidden).Key);
@@ -181,7 +181,7 @@ public sealed class ClearDoneJobsPageTests : IAsyncLifetime, IDisposable
         var page = await Load();
 
         Assert.Matches("id=\"done-heading\">Done jobs</h2>\\s*<form[^>]*>\\s*<button type=\"submit\" class=\"job-clear\"", page);
-        Assert.Matches("</button>\\s*<input[^>]*>\\s*</form>\\s*<ul class=\"jobs\" id=\"done-jobs\">", page);
+        Assert.Matches("</button>\\s*<input[^>]*>\\s*</form>\\s*<section id=\"done-jobs\">", page);
         Assert.Matches(@"form label, form input, form textarea, form button \{ display: block;", page);
         Assert.Contains("form button { min-height: 44px;", page, StringComparison.Ordinal);
         Assert.Contains(".job-clear { margin: 1rem 0; }", page, StringComparison.Ordinal);
