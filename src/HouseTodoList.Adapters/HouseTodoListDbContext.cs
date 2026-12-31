@@ -53,6 +53,9 @@ public sealed class HouseTodoListDbContext(DbContextOptions<HouseTodoListDbConte
             job.Property(j => j.Description).HasMaxLength(Job.DescriptionMaxLength);
             job.Property(j => j.Created).HasConversion(UtcTicksConverter);
             job.Property(j => j.Priority).HasDefaultValue(JobPriority.Medium);
+            job.Property(j => j.AreaId).HasConversion(AreaIdConverter);
+            job.HasOne<Area>().WithMany().HasForeignKey(j => j.AreaId).OnDelete(DeleteBehavior.SetNull);
+            job.HasIndex(j => j.AreaId);
         });
 
         modelBuilder.Entity<House>(house =>

@@ -89,7 +89,7 @@ public sealed class IdStorageTests : IDisposable
         Assert.Equal([MemberGuidText], await raw.Database.SqlQueryRaw<string>("SELECT Id AS Value FROM Members").ToListAsync().ConfigureAwait(true));
         Assert.Equal([HouseGuidText], await raw.Database.SqlQueryRaw<string>("SELECT HouseId AS Value FROM Members").ToListAsync().ConfigureAwait(true));
         Assert.Equal(
-            ["20261206154909_CreateHouses", "20261206173803_CreateMembers", "20261220071431_CreateJobs", "20261220173338_AddJobDescription", "20261224102743_AddJobDone", "20261229133100_AddJobPriority", "20261230090932_CreateAreas"],
+            ["20261206154909_CreateHouses", "20261206173803_CreateMembers", "20261220071431_CreateJobs", "20261220173338_AddJobDescription", "20261224102743_AddJobDone", "20261229133100_AddJobPriority", "20261230090932_CreateAreas", "20261231151558_AddJobArea"],
             await raw.Database.GetAppliedMigrationsAsync().ConfigureAwait(true));
     }
 
