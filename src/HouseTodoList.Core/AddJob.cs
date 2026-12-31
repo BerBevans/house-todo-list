@@ -30,7 +30,8 @@ public sealed class AddJob(IJobRepository jobs, IAreaRepository areas, TimeProvi
             return new AddJobResult(problems, null);
         }
 
-        var job = new Job(JobId.New(), houseId, check.Title, clock.GetUtcNow(), check.Description, Priority: chosenPriority.GetValueOrDefault(), AreaId: areaId);
+        // Never null here: a priority that can't be read is one of the problems above.
+        var job = new Job(JobId.New(), houseId, check.Title, clock.GetUtcNow(), check.Description, Priority: chosenPriority!.Value, AreaId: areaId);
         await jobs.AddAsync(job, cancellationToken).ConfigureAwait(false);
         return new AddJobResult([], job);
     }

@@ -70,7 +70,7 @@ public sealed partial class JobsPageTests : IAsyncLifetime, IDisposable
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("Enter a title.", page, StringComparison.Ordinal);
-        Assert.Contains($"value=\"{typed}\"", page, StringComparison.Ordinal);
+        Assert.Contains($"value=\"{typed}\"", TitleField(page), StringComparison.Ordinal);
         Assert.Contains("Fix the leaking tap", page, StringComparison.Ordinal);
         Assert.Single(await jobs.ListAsync(houseId));
     }
@@ -280,7 +280,7 @@ public sealed partial class JobsPageTests : IAsyncLifetime, IDisposable
         Assert.True(titleMessage < description);
         Assert.True(description < descriptionMessage);
         Assert.Contains($">{typed}</textarea>", page, StringComparison.Ordinal);
-        Assert.Contains("value=\"\"", page, StringComparison.Ordinal);
+        Assert.Contains("value=\"\"", TitleField(page), StringComparison.Ordinal);
         Assert.Empty(await jobs.ListAsync(houseId));
     }
 
@@ -375,7 +375,7 @@ public sealed partial class JobsPageTests : IAsyncLifetime, IDisposable
         Assert.True(field >= 0);
         Assert.True(field < message);
         Assert.True(message < job);
-        Assert.Contains("value=\"\"", page, StringComparison.Ordinal);
+        Assert.Contains("value=\"\"", TitleField(page), StringComparison.Ordinal);
     }
 
     [Fact]
