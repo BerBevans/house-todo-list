@@ -157,7 +157,7 @@ public sealed partial class JobStorageTests : IDisposable
             (await jobs.ListAsync(houseId).ConfigureAwait(false), (await db.Database.GetAppliedMigrationsAsync().ConfigureAwait(false)).Count())).ConfigureAwait(true);
 
         Assert.Equal([added], listed);
-        Assert.Equal(7, migrations);
+        Assert.Equal(8, migrations);
     }
 
     [Fact]

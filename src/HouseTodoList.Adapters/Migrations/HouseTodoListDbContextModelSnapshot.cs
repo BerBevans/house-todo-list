@@ -59,6 +59,9 @@ namespace HouseTodoList.Adapters.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("AreaId")
+                        .HasColumnType("TEXT");
+
                     b.Property<long>("Created")
                         .HasColumnType("INTEGER");
 
@@ -83,6 +86,8 @@ namespace HouseTodoList.Adapters.Migrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AreaId");
 
                     b.HasIndex("HouseId");
 
@@ -127,6 +132,11 @@ namespace HouseTodoList.Adapters.Migrations
 
             modelBuilder.Entity("HouseTodoList.Core.Job", b =>
                 {
+                    b.HasOne("HouseTodoList.Core.Area", null)
+                        .WithMany()
+                        .HasForeignKey("AreaId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("HouseTodoList.Core.House", null)
                         .WithMany()
                         .HasForeignKey("HouseId")
