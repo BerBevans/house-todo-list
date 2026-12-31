@@ -11,4 +11,7 @@ public enum AreaProblem
 
     /// <summary>The house already has an area of this name.</summary>
     NameTaken,
+
+    /// <summary>The trimmed name is <see cref="Area.WholeHouseName"/> in any mix of upper and lower case.</summary>
+    NameKeptForNoArea,
 }

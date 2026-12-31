@@ -33,7 +33,7 @@ else
         }
         <label for="Area">Area</label>
         <select id="Area" name="Area" aria-describedby="@(Model.AreaMessage is null ? null : "Area-error")">
-            <option value="" selected="@(Model.SelectedArea is null)">Whole house</option>
+            <option value="" selected="@(Model.SelectedArea is null)">@HouseTodoList.Core.Area.WholeHouseName</option>
             @foreach (var area in Model.Areas)
             {
                 <option value="@area.Id.Value.ToString()" selected="@(Model.SelectedArea == area.Id)">@area.Name</option>

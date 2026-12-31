@@ -53,7 +53,7 @@ internal sealed class IndexModel(HouseMembership membership, IJobRepository jobs
             .ToLookup(job => Areas.Any(area => area.Id == job.AreaId) ? job.AreaId : null);
         IEnumerable<JobGroup> groups =
         [
-            new("Whole house", [.. byArea[null]]),
+            new(Core.Area.WholeHouseName, [.. byArea[null]]),
             .. Areas.Select(area => new JobGroup(area.Name, [.. byArea[area.Id]])),
         ];
         return [.. groups.Where(group => group.Jobs.Count > 0)];

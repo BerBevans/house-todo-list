@@ -77,6 +77,42 @@ public sealed class AddAreaTests
     }
 
     [Fact]
+    public async Task WholeHouseIsRefusedAsAnAreaNameAndTheRepositoryIsNotAsked()
+    {
+        var result = await AddAsync("Whole house");
+
+        Assert.Equal(AreaProblem.NameKeptForNoArea, result.Problem);
+        Assert.Null(result.Area);
+        Assert.Empty(areas.Added);
+    }
+
+    [Theory]
+    [InlineData("whole house")]
+    [InlineData("WHOLE HOUSE")]
+    [InlineData("wHoLe HoUsE")]
+    [InlineData("  Whole house  ")]
+    public async Task WholeHouseIsRefusedWhateverItsCaseAndSurroundingSpaces(string name)
+    {
+        var result = await AddAsync(name);
+
+        Assert.Equal(AreaProblem.NameKeptForNoArea, result.Problem);
+        Assert.Null(result.Area);
+        Assert.Empty(areas.Added);
+    }
+
+    [Theory]
+    [InlineData("Whole house extension")]
+    [InlineData("The whole house")]
+    [InlineData("Whole  house")]
+    public async Task ANameThatOnlyContainsTheWordsWholeHouseIsAdded(string name)
+    {
+        var result = await AddAsync(name);
+
+        Assert.Null(result.Problem);
+        Assert.Equal(name, result.Area?.Name);
+    }
+
+    [Fact]
     public void TheLongestAreaNameIs100Characters()
     {
         Assert.Equal(100, Area.NameMaxLength);
