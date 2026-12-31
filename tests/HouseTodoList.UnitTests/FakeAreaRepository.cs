@@ -25,5 +25,8 @@ internal sealed class FakeAreaRepository : IAreaRepository
     }
 
     public Task<IReadOnlyList<Area>> ListAsync(HouseId houseId, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<Area>>([.. added.Where(a => a.HouseId == houseId)]);
+        Task.FromResult<IReadOnlyList<Area>>([.. added.Where(a => a.HouseId == houseId).OrderBy(a => LowerAToZ(a.Name), StringComparer.Ordinal)]);
+
+    private static string LowerAToZ(string name) =>
+        string.Concat(name.Select(c => char.IsAsciiLetterUpper(c) ? char.ToLowerInvariant(c) : c));
 }

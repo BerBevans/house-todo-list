@@ -75,7 +75,7 @@ public sealed class AreasPageTests : IAsyncLifetime, IDisposable
 
         var page = await Load(AreasPath);
 
-        Assert.Equal(["Kitchen", "Bathroom 2", "Garden"], Listed(page));
+        Assert.Equal(["Bathroom 2", "Garden", "Kitchen"], Listed(page));
         Assert.DoesNotContain("Attic", page, StringComparison.Ordinal);
         Assert.DoesNotContain("no-areas", page, StringComparison.Ordinal);
     }

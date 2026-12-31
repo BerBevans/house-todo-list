@@ -14,10 +14,9 @@ public sealed partial class JobsPageTests
         var page = await Load();
 
         var field = PriorityField(page);
-        var options = Regex.Matches(page, "<option value=\"([^\"]*)\"[^>]*>([^<]*)</option>");
         Assert.Contains("name=\"Priority\"", field, StringComparison.Ordinal);
-        Assert.Matches("""(?s)</textarea>\s*<label for="Priority">Priority</label>\s*<select[^>]*>.*?</select>\s*<button type="submit">Add job</button>""", page);
-        Assert.Equal(["High=High", "Medium=Medium", "Low=Low"], options.Select(option => $"{option.Groups[1].Value}={option.Groups[2].Value}"));
+        Assert.Matches("""(?s)</textarea>\s*<label for="Priority">Priority</label>\s*<select[^>]*>(?:(?!</select>).)*</select>\s*<label for="Area">Area</label>\s*<select[^>]*>(?:(?!</select>).)*</select>\s*<button type="submit">Add job</button>""", page);
+        Assert.Equal(["High=High", "Medium=Medium", "Low=Low"], Options(page, "Priority"));
         Assert.Equal("Medium", SelectedPriority(page));
         Assert.DoesNotContain("aria-describedby", field, StringComparison.Ordinal);
         Assert.DoesNotContain("id=\"Priority-error\"", page, StringComparison.Ordinal);
@@ -163,8 +162,7 @@ public sealed partial class JobsPageTests
 
     private static string PriorityField(string page) => Field(page, "<select[^>]*\\bid=\"Priority\"[^>]*>");
 
-    private static string SelectedPriority(string page) =>
-        Assert.Single(Regex.Matches(page, "<option value=\"([^\"]*)\" selected=\"selected\">")).Groups[1].Value;
+    private static string SelectedPriority(string page) => Selected(page, "Priority");
 
     private Task<HttpResponseMessage> SubmitWithPriority(string priority, string title, string description = "") =>
         app.SubmitFormAsync("/", [new("Title", title), new("Description", description), new("Priority", priority)]);

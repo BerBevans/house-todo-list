@@ -1,6 +1,6 @@
 namespace HouseTodoList.Core;
 
-/// <summary>What was wrong with a job's title, description or priority.</summary>
+/// <summary>What was wrong with a job's title, description, priority or area.</summary>
 public enum JobProblem
 {
     /// <summary>The title is empty once trimmed.</summary>
@@ -14,4 +14,7 @@ public enum JobProblem
 
     /// <summary>The posted priority is not exactly the name of a <see cref="JobPriority"/>.</summary>
     PriorityInvalid,
+
+    /// <summary>The posted area is neither empty nor exactly the ID of one of the house's areas.</summary>
+    AreaInvalid,
 }

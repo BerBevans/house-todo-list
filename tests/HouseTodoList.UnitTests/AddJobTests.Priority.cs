@@ -11,7 +11,7 @@ public sealed partial class AddJobTests
     [InlineData("Low", JobPriority.Low)]
     public async Task AJobTakesThePostedPriorityAndIsMediumWhenNoneIsPosted(string? posted, JobPriority stored)
     {
-        await new AddJob(jobs, new FixedClock(Now)).AddAsync(houseId, "Fix gutter", null, posted);
+        await new AddJob(jobs, areas, new FixedClock(Now)).AddAsync(houseId, "Fix gutter", null, posted);
 
         Assert.Equal(stored, Assert.Single(await jobs.ListAsync(houseId)).Priority);
     }
@@ -28,7 +28,7 @@ public sealed partial class AddJobTests
     [InlineData("Medium ")]
     public async Task APriorityThatIsNotExactlyAPriorityNameIsRefusedAfterTheTextProblems(string posted)
     {
-        var result = await new AddJob(jobs, new FixedClock(Now))
+        var result = await new AddJob(jobs, areas, new FixedClock(Now))
             .AddAsync(houseId, "", new string('d', Job.DescriptionMaxLength + 1), posted);
 
         Assert.Equal([JobProblem.TitleEmpty, JobProblem.DescriptionTooLong, JobProblem.PriorityInvalid], result.Problems);

@@ -14,13 +14,18 @@ public sealed partial class JobsPageTests : IAsyncLifetime, IDisposable
     private static readonly string[] InOrder = ["First job", "Second job", "Third job"];
 
     private readonly FakeJobRepository jobs = new();
+    private readonly FakeAreaRepository areas = new();
     private AccessApp app = null!;
     private HouseId houseId;
 
     public async Task InitializeAsync()
     {
         app = await AccessApp.StartWithServicesAsync(
-            services => services.AddSingleton<IJobRepository>(jobs),
+            services =>
+            {
+                services.AddSingleton<IJobRepository>(jobs);
+                services.AddSingleton<IAreaRepository>(areas);
+            },
             web => web.MapGet(HousePath, async (IHouseRepository houses) => (await houses.GetHouseAsync().ConfigureAwait(false)).Id.Value),
             [.. AccessApp.Settings(), .. AccessApp.OwnerSettings, $"--Members:1:Email={OtherOwner}", "--Members:1:Role=Owner"]).ConfigureAwait(false);
         using var response = await app.SendWithTokenAsync(HousePath, app.Token()).ConfigureAwait(false);
