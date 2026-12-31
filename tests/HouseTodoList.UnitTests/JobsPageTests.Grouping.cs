@@ -74,6 +74,19 @@ public sealed partial class JobsPageTests
     }
 
     [Fact]
+    public async Task AnAreaNamedWholeHouseKeepsItsOwnGroupAfterTheJobsWithNoArea()
+    {
+        var sameName = await AddArea("Whole house");
+        await AddGrouped("In the area", sameName, JobPriority.High);
+        await AddGrouped("No area", priority: JobPriority.Low);
+
+        var page = await Load();
+
+        Assert.Equal(["Whole house", "Whole house"], HeadingsIn(page, "open-jobs"));
+        Assert.Equal(["No area", "In the area"], TitlesIn(page, "open-jobs"));
+    }
+
+    [Fact]
     public async Task JobsInsideAGroupKeepPriorityThenAgeOrderAndGroupsDoNotFollowPriority()
     {
         var bathroom = await AddArea("Bathroom");
