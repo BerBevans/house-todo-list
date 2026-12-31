@@ -4,20 +4,20 @@
 
 ## Acceptance criteria
 
-The rule, stated in general terms: after trimming, an area's name must not equal "Whole house" when compared without regard to case (`StringComparison.OrdinalIgnoreCase`). Only the whole trimmed name is refused: a name that merely contains or extends the words, such as "Whole house extension", or has other spacing inside them, such as "Whole  house", is allowed. The check runs with the other name rules: empty is checked first, then length, then this one, so a name has at most one problem. A name that fails any name rule never reaches the repository. The problem is a new `AreaProblem.NameReserved`.
+The rule, stated in general terms: after trimming, an area's name must not equal "Whole house" when compared without regard to case (`StringComparison.OrdinalIgnoreCase`). Only the whole trimmed name is refused: a name that merely contains or extends the words, such as "Whole house extension", or has other spacing inside them, such as "Whole  house", is allowed. The check runs with the other name rules: empty is checked first, then length, then this one, so a name has at most one problem. A name that fails any name rule never reaches the repository. The problem is a new `AreaProblem.NameKeptForNoArea`.
 
 ### 1. "Whole house" is refused in Core
 
 - **Given** a house with no areas
 - **When** `AddArea` adds "Whole house"
-- **Then** the result's problem is `NameReserved` and it holds no area
+- **Then** the result's problem is `NameKeptForNoArea` and it holds no area
 - **And** the repository was not asked to add anything
 
 ### 2. Case and surrounding spaces make no difference
 
 - **Given** a house with no areas
 - **When** `AddArea` adds each of "whole house", "WHOLE HOUSE", "wHoLe HoUsE" and "  Whole house  "
-- **Then** each result's problem is `NameReserved` and holds no area
+- **Then** each result's problem is `NameKeptForNoArea` and holds no area
 - **And** the repository was not asked to add anything
 
 ### 3. A name that only contains the words is added
@@ -65,7 +65,7 @@ The rule, stated in general terms: after trimming, an area's name must not equal
 ## Assumptions
 
 1. The text is held as a public constant `Area.WholeHouseName` (`"Whole house"`) beside `Area.NameMaxLength`. *(Unconfirmed: the issue asks for one place in Core; this follows the existing constant.)*
-2. The new problem is named `AreaProblem.NameReserved`, and `AreaName.Check` returns it, so `AddArea` needs no change beyond what `Check` already feeds it. *(Unconfirmed: the issue only says the rule goes with the other name rules.)*
+2. The new problem is named `AreaProblem.NameKeptForNoArea`, and `AreaName.Check` returns it, so `AddArea` needs no change beyond what `Check` already feeds it. *(The first version said `NameReserved`, which analyser rule CA1700 refuses in an enum member's name, so the build used this one.)*
 3. The message is "Whole house is kept for jobs with no area. Choose another name.", the one suggested on #226. It's shown the way the other name messages are, in `Name-error` tied to the field with `aria-describedby`. *(Unconfirmed: taken from the issue notes.)*
 4. Comparison is ordinal and ignores case; no Unicode normalisation and no collapsing of inner spaces. *(Unconfirmed: the owner decided "any mix of upper and lower case, after trimming" and nothing more.)*
 5. "Whole house" refused for any case and after trimming. *(Confirmed by the owner.)*
@@ -84,7 +84,7 @@ The production figure covers the constant, the problem, the check, the message a
 ## Notes for the implementer
 
 - Rules for a name live in `AreaName.Check` (`src/HouseTodoList.Core/AreaName.cs`), which `AddArea` already calls. Add the check there so #243 gets it without repeating it. Update its XML comment, the one on `AreaNameCheck`'s `Problem` (it says "length rule") and the `AreaProblem` enum (with a comment like the others). Model on `docs/specs/224-add-the-rules-for-the-house-s-areas.md`.
-- `AreaMessages.ForName` (`src/HouseTodoList.Web/AreaMessages.cs`) throws on an unknown problem, so it must handle `NameReserved`; the page shows it through the existing `NameMessage` and `Name-error` in `Areas.cshtml`.
+- `AreaMessages.ForName` (`src/HouseTodoList.Web/AreaMessages.cs`) throws on an unknown problem, so it must handle `NameKeptForNoArea`; the page shows it through the existing `NameMessage` and `Name-error` in `Areas.cshtml`.
 - The words are written out three times: the "Area" dropdown's option in `Pages/Index.cshtml` and in `Pages/EditJob.cshtml`, and the heading in `Pages/Index.cshtml.cs` (`GroupsOfJobsThatAre`). Replace all three with the Core constant. `IndexModel` and `EditJobModel` each have a property called `Area`, so the constant needs its namespace there. Core may not reference anything else (ARCHITECTURE.md).
 - Existing tests: `AnAreaNamedWholeHouseKeepsItsOwnGroupAfterTheJobsWithNoArea` in `tests/HouseTodoList.UnitTests/JobsPageTests.Grouping.cs` already stores its area directly in the fake repository, so it needs no change and covers the first part of scenario 6. No test of `AddArea` or the areas page uses "Whole house" as an ordinary name.
 - The real repository (`src/HouseTodoList.Adapters/AreaRepository.cs`) gets no rule, no change and no new integration test.
