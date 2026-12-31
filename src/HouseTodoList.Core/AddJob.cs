@@ -25,12 +25,12 @@ public sealed class AddJob(IJobRepository jobs, IAreaRepository areas, TimeProvi
             problems.Add(JobProblem.AreaInvalid);
         }
 
-        if (problems.Count > 0)
+        if (problems.Count > 0 || chosenPriority is not { } priorityToStore)
         {
             return new AddJobResult(problems, null);
         }
 
-        var job = new Job(JobId.New(), houseId, check.Title, clock.GetUtcNow(), check.Description, Priority: chosenPriority.GetValueOrDefault(), AreaId: areaId);
+        var job = new Job(JobId.New(), houseId, check.Title, clock.GetUtcNow(), check.Description, Priority: priorityToStore, AreaId: areaId);
         await jobs.AddAsync(job, cancellationToken).ConfigureAwait(false);
         return new AddJobResult([], job);
     }
