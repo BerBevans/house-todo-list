@@ -48,9 +48,18 @@ internal static class Program
         configureServices?.Invoke(builder.Services);
 
         var app = builder.Build();
-        app.Services.MigrateAndSeedStorage();
-        EnsureKeyRing(app, keysFolder);
-        SeedMembers(app);
+        try
+        {
+            app.Services.MigrateAndSeedStorage();
+            EnsureKeyRing(app, keysFolder);
+            SeedMembers(app);
+        }
+        catch
+        {
+            // The console logger writes from a background thread. Disposing it writes what it still holds before the process ends.
+            ((IDisposable)app).Dispose();
+            throw;
+        }
 
         app.UseRouting();
         app.UseAuthentication();
