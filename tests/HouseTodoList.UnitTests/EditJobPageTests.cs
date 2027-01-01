@@ -404,12 +404,8 @@ public sealed partial class EditJobPageTests : IAsyncLifetime, IDisposable
     private Task<HttpResponseMessage> Save(JobId jobId, string title, string description) =>
         app.SubmitFormAsync(PathOf(jobId), Fields(title, description));
 
-    private async Task<HttpResponseMessage> PostOpened(string title, string antiforgery, string token)
-    {
-        using var post = new HttpRequestMessage(HttpMethod.Post, new Uri(PathOf(tap.Id), UriKind.Relative)) { Content = new FormUrlEncodedContent([.. Fields(title, ""), new(TestForms.TokenField, antiforgery)]) };
-        post.Headers.Add("Cf-Access-Jwt-Assertion", token);
-        return await app.SendAsync(post).ConfigureAwait(false);
-    }
+    private Task<HttpResponseMessage> PostOpened(string title, string antiforgery, string token) =>
+        app.PostOpenedAsync(PathOf(tap.Id), antiforgery, Fields(title, ""), token);
 
     private async Task<Job> Stored() => (await jobs.FindAsync(houseId, tap.Id).ConfigureAwait(false))!;
 
