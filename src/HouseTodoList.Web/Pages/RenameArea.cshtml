@@ -1,0 +1,13 @@
+@page "/areas/{id}/rename"
+@model RenameAreaModel
+<h1>Rename area</h1>
+<form method="post">
+    <label for="Name">Name</label>
+    <input id="Name" name="Name" type="text" value="@Model.Name" autocomplete="off" aria-describedby="@(Model.NameMessage is null ? null : "Name-error")">
+    @if (Model.NameMessage is not null)
+    {
+        <p id="Name-error" class="error" role="alert">@Model.NameMessage</p>
+    }
+    <button type="submit">Save name</button>
+</form>
+<a class="cancel" href="/areas">Cancel</a>

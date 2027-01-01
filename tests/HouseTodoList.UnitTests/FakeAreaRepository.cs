@@ -2,7 +2,10 @@ using HouseTodoList.Core;
 
 namespace HouseTodoList.UnitTests;
 
-/// <summary>An area repository that keeps what it is given in memory, and refuses the names a test says are taken.</summary>
+/// <summary>
+/// An area repository that keeps what it is given in memory. Adding is refused for the names a test says are taken. A rename
+/// ignores <see cref="TakenNames"/> and is refused when another area of the house has the name.
+/// </summary>
 internal sealed class FakeAreaRepository : IAreaRepository
 {
     private readonly List<Area> added = [];

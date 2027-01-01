@@ -59,9 +59,10 @@ public sealed partial class AreaStorageTests
     }
 
     [Theory]
+    [InlineData("Garden")]
     [InlineData("garden")]
     [InlineData("GARDEN")]
-    public async Task AnAreaMayChangeTheCaseOfItsOwnStoredName(string name)
+    public async Task AnAreaMayKeepItsOwnStoredNameOrChangeItsCase(string name)
     {
         var garden = new Area(AreaId.New(), houseId, "Garden");
         await RunAsync((_, areas) => areas.AddAsync(garden)).ConfigureAwait(true);
