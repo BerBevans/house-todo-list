@@ -24,8 +24,32 @@ internal sealed class FakeAreaRepository : IAreaRepository
         return Task.FromResult(true);
     }
 
-    public Task<IReadOnlyList<Area>> ListAsync(HouseId houseId, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<Area>>([.. added.Where(a => a.HouseId == houseId).OrderBy(a => LowerAToZ(a.Name), StringComparer.Ordinal)]);
+    /// <summary>An area to lose once it has been listed, as if it went between a lookup and a save.</summary>
+    internal AreaId? RemoveWhenListed { get; set; }
+
+    public Task<AreaRenameOutcome> RenameAsync(HouseId houseId, AreaId areaId, string name, CancellationToken cancellationToken = default)
+    {
+        var index = added.FindIndex(a => a.HouseId == houseId && a.Id == areaId);
+        if (index < 0)
+        {
+            return Task.FromResult(AreaRenameOutcome.NotFound);
+        }
+
+        if (added.Any(a => a.HouseId == houseId && a.Id != areaId && LowerAToZ(a.Name) == LowerAToZ(name)))
+        {
+            return Task.FromResult(AreaRenameOutcome.NameTaken);
+        }
+
+        added[index] = added[index] with { Name = name };
+        return Task.FromResult(AreaRenameOutcome.Renamed);
+    }
+
+    public Task<IReadOnlyList<Area>> ListAsync(HouseId houseId, CancellationToken cancellationToken = default)
+    {
+        IReadOnlyList<Area> listed = [.. added.Where(a => a.HouseId == houseId).OrderBy(a => LowerAToZ(a.Name), StringComparer.Ordinal)];
+        added.RemoveAll(a => a.Id == RemoveWhenListed);
+        return Task.FromResult(listed);
+    }
 
     private static string LowerAToZ(string name) =>
         string.Concat(name.Select(c => char.IsAsciiLetterUpper(c) ? char.ToLowerInvariant(c) : c));

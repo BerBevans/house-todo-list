@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HouseTodoList.IntegrationTests;
 
-public sealed class AreaStorageTests : IDisposable
+public sealed partial class AreaStorageTests : IDisposable
 {
     private readonly string folder = Directory.CreateTempSubdirectory("house-todo-list-").FullName;
     private readonly HouseId houseId;

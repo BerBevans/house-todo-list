@@ -26,6 +26,22 @@ public sealed class AreaRepository(HouseTodoListDbContext db) : IAreaRepository
         }
     }
 
+    public async Task<AreaRenameOutcome> RenameAsync(HouseId houseId, AreaId areaId, string name, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var renamed = await db.Areas.Where(a => a.HouseId == houseId && a.Id == areaId)
+                .ExecuteUpdateAsync(set => set.SetProperty(a => a.Name, name), cancellationToken)
+                .ConfigureAwait(false);
+            return renamed > 0 ? AreaRenameOutcome.Renamed : AreaRenameOutcome.NotFound;
+        }
+        catch (SqliteException ex) when (ex.SqliteExtendedErrorCode == UniqueIndexViolation)
+        {
+            // ExecuteUpdate doesn't wrap the failure in a DbUpdateException, as saving does.
+            return AreaRenameOutcome.NameTaken;
+        }
+    }
+
     public async Task<IReadOnlyList<Area>> ListAsync(HouseId houseId, CancellationToken cancellationToken = default) =>
         await db.Areas.AsNoTracking().Where(a => a.HouseId == houseId).OrderBy(a => a.Name).ToListAsync(cancellationToken).ConfigureAwait(false);
 }

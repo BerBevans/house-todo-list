@@ -13,6 +13,25 @@ public interface IAreaRepository
     /// </summary>
     Task<bool> AddAsync(Area area, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Stores a new name for one of the house's areas. The name is taken only when another area of the house has it,
+    /// by the rule above, so an area may change the case of its own. Any other storage failure throws.
+    /// </summary>
+    Task<AreaRenameOutcome> RenameAsync(HouseId houseId, AreaId areaId, string name, CancellationToken cancellationToken = default);
+
     /// <summary>Lists the house's areas, ordered by name by the rule above.</summary>
     Task<IReadOnlyList<Area>> ListAsync(HouseId houseId, CancellationToken cancellationToken = default);
+}
+
+/// <summary>What came of asking the repository to rename an area.</summary>
+public enum AreaRenameOutcome
+{
+    /// <summary>The new name was stored.</summary>
+    Renamed,
+
+    /// <summary>The house has no such area.</summary>
+    NotFound,
+
+    /// <summary>Another area of the house has the name.</summary>
+    NameTaken,
 }
