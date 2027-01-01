@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text.RegularExpressions;
 using HouseTodoList.Core;
@@ -234,7 +235,79 @@ public sealed class AreasPageTests : IAsyncLifetime, IDisposable
 
         var page = await Load(AreasPath);
 
-        Assert.Contains($"<li class=\"area-name\">{new string('a', 100)}</li>", page, StringComparison.Ordinal);
+        Assert.Contains($"<span class=\"area-name\">{new string('a', 100)}</span>", page, StringComparison.Ordinal);
+        Assert.Contains(".area-name { overflow-wrap: anywhere; }", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task EachAreaIsListedAsItsNameFollowedByARenameLink()
+    {
+        await Add("Kitchen");
+        await Add("Garden");
+
+        var page = await Load(AreasPath);
+
+        var item = "<li>\\s*<span class=\"area-name\">{0}</span>\\s*<a [^>]*>Rename</a>\\s*</li>\\s*";
+        var items = string.Format(CultureInfo.InvariantCulture, item, "Garden") + string.Format(CultureInfo.InvariantCulture, item, "Kitchen");
+        Assert.Matches($"^\\s*{items}$", AreaList(page));
+    }
+
+    [Fact]
+    public async Task EachRenameLinkGoesToTheRenamePageOfItsAreaAndOnlyThisHousesAreasHaveOne()
+    {
+        var kitchen = new Area(AreaId.New(), houseId, "Kitchen");
+        var garden = new Area(AreaId.New(), houseId, "Garden");
+        var attic = new Area(AreaId.New(), HouseId.New(), "Attic");
+        await areas.AddAsync(kitchen);
+        await areas.AddAsync(garden);
+        await areas.AddAsync(attic);
+
+        var page = await Load(AreasPath);
+
+        Assert.Matches($">Kitchen</span>\\s*<a [^>]*href=\"/areas/{kitchen.Id.Value}/rename\"[^>]*>Rename</a>", page);
+        Assert.Matches($">Garden</span>\\s*<a [^>]*href=\"/areas/{garden.Id.Value}/rename\"[^>]*>Rename</a>", page);
+        Assert.Equal(2, Regex.Count(page, ">Rename</a>"));
+        Assert.DoesNotContain(attic.Id.Value.ToString(), page, StringComparison.Ordinal);
+        Assert.DoesNotContain("Attic", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task EachRenameLinkIsNamedAfterItsArea()
+    {
+        await Add("Kitchen");
+        await Add("Garden");
+
+        var page = await Load(AreasPath);
+
+        Assert.Matches("<a [^>]*aria-label=\"Rename Kitchen\"[^>]*>Rename</a>", page);
+        Assert.Matches("<a [^>]*aria-label=\"Rename Garden\"[^>]*>Rename</a>", page);
+    }
+
+    [Fact]
+    public async Task AnAreaNameWithMarkupCharactersIsShownAsText()
+    {
+        var area = new Area(AreaId.New(), houseId, "Bath & <b>Loo</b>");
+        await areas.AddAsync(area);
+
+        var page = await Load(AreasPath);
+
+        const string encoded = "Bath &amp; &lt;b&gt;Loo&lt;/b&gt;";
+        Assert.Contains($"<span class=\"area-name\">{encoded}</span>", page, StringComparison.Ordinal);
+        Assert.Matches($"<a [^>]*href=\"/areas/{area.Id.Value}/rename\" aria-label=\"Rename {Regex.Escape(encoded)}\">Rename</a>", page);
+        Assert.DoesNotContain("<b>", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheRenameLinksAreAtLeast44PixelsHighAndWide()
+    {
+        await Add("Kitchen");
+
+        var page = await Load(AreasPath);
+
+        Assert.Matches("<a class=\"area-rename\" [^>]*>Rename</a>", page);
+        Assert.Contains(".area-rename { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }", page, StringComparison.Ordinal);
+        Assert.Contains(".job-edit, .cancel { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }", page, StringComparison.Ordinal);
+        Assert.Contains(".areas-link, .back-link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }", page, StringComparison.Ordinal);
         Assert.Contains(".area-name { overflow-wrap: anywhere; }", page, StringComparison.Ordinal);
     }
 
@@ -245,8 +318,11 @@ public sealed class AreasPageTests : IAsyncLifetime, IDisposable
         Assert.Matches($"<input id=\"Name\"[^>]*>\\s*<p id=\"Name-error\" class=\"error\" role=\"alert\">{Regex.Escape(message)}</p>", page);
     }
 
+    private static string AreaList(string page) =>
+        Regex.Match(page, "<ul class=\"areas\" id=\"areas\">(.*?)</ul>", RegexOptions.Singleline).Groups[1].Value;
+
     private static IEnumerable<string> Listed(string page) =>
-        Regex.Matches(Regex.Match(page, "<ul class=\"areas\" id=\"areas\">(.*?)</ul>", RegexOptions.Singleline).Groups[1].Value, "<li[^>]*>(.*?)</li>")
+        Regex.Matches(AreaList(page), "<span class=\"area-name\">(.*?)</span>")
             .Select(item => item.Groups[1].Value);
 
     private Task<HttpResponseMessage> Post(string name) => app.SubmitFormAsync(AreasPath, [new("Name", name)]);

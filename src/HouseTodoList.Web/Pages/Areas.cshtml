@@ -19,7 +19,10 @@ else
     <ul class="areas" id="areas">
         @foreach (var area in Model.Areas)
         {
-            <li class="area-name">@area.Name</li>
+            <li>
+                <span class="area-name">@area.Name</span>
+                <a class="area-rename" href="/areas/@area.Id.Value/rename" aria-label="Rename @area.Name">Rename</a>
+            </li>
         }
     </ul>
 }
