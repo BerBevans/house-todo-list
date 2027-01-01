@@ -155,9 +155,12 @@ public sealed class RenameAreaPageTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task AnAreaGoneBetweenTheLookupAndTheSaveIsNotFound()
     {
+        // Loading a page lists the areas, so the token is read before the next listing is set to lose one.
+        var antiforgery = TestForms.TokenIn(await Load(PathOf(kitchen.Id)));
         areas.RemoveWhenListed = kitchen.Id;
+        using var post = Post(PathOf(kitchen.Id), [.. Fields("Pantry"), new(TestForms.TokenField, antiforgery)]);
 
-        using var response = await app.PostWithTokenFromAsync("/", PathOf(kitchen.Id), Fields("Pantry"));
+        using var response = await app.SendAsync(post);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Empty(await areas.ListAsync(houseId));
