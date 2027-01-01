@@ -7,7 +7,7 @@ public sealed class AddJob(IJobRepository jobs, IAreaRepository areas, TimeProvi
     /// Checks the title and the description with <see cref="JobText.Check"/>, the priority with
     /// <see cref="PostedPriority.Read"/> and the area with <see cref="PostedArea.TryRead"/> against the house's
     /// areas and, when there is no problem, stores a new job of the house, holding the tidied text, the priority
-    /// and the area, created at the clock's time.
+    /// and the area, created at the clock's time. An area that has gone by the time the job is stored is a problem too.
     /// </summary>
     public async Task<AddJobResult> AddAsync(HouseId houseId, string? title, string? description, string? priority = null, string? area = null, CancellationToken cancellationToken = default)
     {
@@ -32,7 +32,8 @@ public sealed class AddJob(IJobRepository jobs, IAreaRepository areas, TimeProvi
 
         // Never null here: a priority that can't be read is one of the problems above.
         var job = new Job(JobId.New(), houseId, check.Title, clock.GetUtcNow(), check.Description, Priority: chosenPriority!.Value, AreaId: areaId);
-        await jobs.AddAsync(job, cancellationToken).ConfigureAwait(false);
-        return new AddJobResult([], job);
+        return await jobs.AddAsync(job, cancellationToken).ConfigureAwait(false)
+            ? new AddJobResult([], job)
+            : new AddJobResult([JobProblem.AreaInvalid], null);
     }
 }

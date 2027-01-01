@@ -40,7 +40,10 @@ internal sealed class EditJobModel(HouseMembership membership, IJobRepository jo
     /// <summary>The member's house's areas, which the dropdown offers after "Whole house".</summary>
     public IReadOnlyList<Area> Areas { get; private set; } = [];
 
-    /// <summary>The area the dropdown shows selected, or null for "Whole house": the job's own, or the posted one when a refused save posted a valid one.</summary>
+    /// <summary>
+    /// The area the dropdown shows selected, or null for "Whole house": the job's own, or the posted one when a refused save
+    /// posted a valid one that had not gone. After a refused save, an area no longer in <see cref="Areas"/> is "Whole house".
+    /// </summary>
     public AreaId? SelectedArea { get; private set; }
 
     /// <summary>Why the last save was refused because of the area, or null.</summary>
@@ -114,8 +117,8 @@ internal sealed class EditJobModel(HouseMembership membership, IJobRepository jo
         PriorityMessage = JobMessages.ForInvalidPriority(result.Problems);
         SelectedPriority = priorityToShow;
         AreaMessage = JobMessages.ForInvalidArea(result.Problems);
-        SelectedArea = result.AreaToShow;
         Areas = await areas.ListAsync(houseId, cancellationToken).ConfigureAwait(false);
+        SelectedArea = Areas.Any(area => area.Id == result.AreaToShow) ? result.AreaToShow : null;
         return Page();
     }
 

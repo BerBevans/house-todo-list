@@ -140,6 +140,31 @@ public sealed partial class JobsPageTests
         Assert.Empty(await jobs.ListAsync(houseId));
     }
 
+    [Fact]
+    public async Task AnAddIntoAnAreaThatGoesBeforeTheJobIsStoredIsRefusedLikeAnyOtherBadArea()
+    {
+        var garden = await AddArea("Garden");
+        jobs.Areas = areas;
+        // Loading a page lists the areas, so the token is read before the next listing is set to lose one.
+        var antiforgery = TestForms.TokenIn(await Load());
+        areas.RemoveWhenListed = new AreaId(Guid.Parse(garden));
+
+        using var response = await app.PostOpenedAsync("/", antiforgery, [new("Title", "Fix gutter"), new("Description", "Back wall"), new("Priority", "Low"), new("Area", garden)]);
+        var page = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains(AreaMessage, page, StringComparison.Ordinal);
+        Assert.Contains("aria-describedby=\"Area-error\"", AreaField(page), StringComparison.Ordinal);
+        Assert.Equal("", Selected(page, "Area"));
+        Assert.Equal(["=Whole house"], Options(page, "Area"));
+        Assert.Contains("value=\"Fix gutter\"", TitleField(page), StringComparison.Ordinal);
+        Assert.Contains(">Back wall</textarea>", page, StringComparison.Ordinal);
+        Assert.Equal("Low", Selected(page, "Priority"));
+        Assert.All([TitleField(page), DescriptionField(page), PriorityField(page)], field => Assert.DoesNotContain("aria-describedby", field, StringComparison.Ordinal));
+        Assert.Empty(await jobs.ListAsync(houseId));
+        Assert.DoesNotContain(">Fix gutter</div>", page, StringComparison.Ordinal);
+    }
+
     private static string AreaField(string page) => Field(page, "<select[^>]*\\bid=\"Area\"[^>]*>");
 
     internal static string Dropdown(string page, string id) =>

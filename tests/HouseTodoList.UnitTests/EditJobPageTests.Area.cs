@@ -197,7 +197,81 @@ public sealed partial class EditJobPageTests
         Assert.Equal([theirs], await jobs.ListAsync(theirs.HouseId));
     }
 
+    [Fact]
+    public async Task AnEditIntoAnAreaThatGoesBeforeTheUpdateIsRefusedAndTheJobKeepsItsOwnArea()
+    {
+        var garden = await AddArea("Garden");
+        var kitchen = await AddArea("Kitchen");
+        var job = await AddInArea(garden, JobPriority.High);
+
+        using var response = await SaveIntoAnAreaThatGoes(job.Id, kitchen, new KeyValuePair<string, string>("Priority", "Low"));
+        var page = await response.Content.ReadAsStringAsync();
+
+        AssertAreaGone(response, page, kitchen);
+        Assert.Equal(Value(garden), Selected(page, "Area"));
+        var title = Regex.Match(page, "<input id=\"Title\"[^>]*value=\"([^\"]*)\"").Groups[1].Value;
+        var description = Regex.Match(page, "<textarea id=\"Description\"[^>]*>([^<]*)</textarea>").Groups[1].Value;
+        Assert.Equal(("Fix gutter", "Back wall", "Low"), (title, description, Selected(page, "Priority")));
+        Assert.All(["Title", "Description", "Priority"], field => Assert.DoesNotContain($"aria-describedby=\"{field}-error\"", page, StringComparison.Ordinal));
+        Assert.Equal(job, await jobs.FindAsync(houseId, job.Id));
+
+        using var again = await app.PostOpenedAsync(PathOf(job.Id), TestForms.TokenIn(page), [.. Fields(title, description), new("Priority", Selected(page, "Priority")), new("Area", Selected(page, "Area"))]);
+
+        Assert.Equal(HttpStatusCode.Found, again.StatusCode);
+        Assert.Equal(job with { Title = "Fix gutter", Description = "Back wall", Priority = JobPriority.Low }, await jobs.FindAsync(houseId, job.Id));
+    }
+
+    [Fact]
+    public async Task AnEditWithNoPriorityRefusedForAGoneAreaShowsTheJobsOwnPriority()
+    {
+        var garden = await AddArea("Garden");
+        var kitchen = await AddArea("Kitchen");
+        var job = await AddInArea(garden, JobPriority.High);
+
+        using var response = await SaveIntoAnAreaThatGoes(job.Id, kitchen);
+        var page = await response.Content.ReadAsStringAsync();
+
+        AssertAreaGone(response, page, kitchen);
+        Assert.Equal(("High", Value(garden)), (Selected(page, "Priority"), Selected(page, "Area")));
+        Assert.Equal(job, await jobs.FindAsync(houseId, job.Id));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARefusedEditShowsTheWholeHouseWhenTheJobHasNoAreaLeftToShow(bool inGarden)
+    {
+        var garden = await AddArea("Garden");
+        var kitchen = await AddArea("Kitchen");
+        var job = inGarden ? await AddInArea(garden) : tap;
+        var goes = inGarden ? garden : kitchen;
+
+        using var response = await SaveIntoAnAreaThatGoes(job.Id, goes);
+        var page = await response.Content.ReadAsStringAsync();
+
+        AssertAreaGone(response, page, goes);
+        Assert.Equal("", Selected(page, "Area"));
+        Assert.Equal(job, await jobs.FindAsync(houseId, job.Id));
+    }
+
     private static string Value(AreaId area) => area.Value.ToString();
+
+    private static void AssertAreaGone(HttpResponseMessage response, string page, AreaId gone)
+    {
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains(AreaMessage, page, StringComparison.Ordinal);
+        Assert.Contains("<select id=\"Area\" name=\"Area\" aria-describedby=\"Area-error\">", page, StringComparison.Ordinal);
+        Assert.DoesNotContain($"value=\"{Value(gone)}\"", page, StringComparison.Ordinal);
+    }
+
+    private async Task<HttpResponseMessage> SaveIntoAnAreaThatGoes(JobId jobId, AreaId area, params KeyValuePair<string, string>[] more)
+    {
+        jobs.Areas = areas;
+        // Loading a page lists the areas, so the token is read before the next listing is set to lose one.
+        var antiforgery = TestForms.TokenIn(await Load(PathOf(jobId)).ConfigureAwait(false));
+        areas.RemoveWhenListed = area;
+        return await app.PostOpenedAsync(PathOf(jobId), antiforgery, [.. Fields("Fix gutter", "Back wall"), new("Area", Value(area)), .. more]).ConfigureAwait(false);
+    }
 
     private async Task<AreaId> AddArea(string name)
     {

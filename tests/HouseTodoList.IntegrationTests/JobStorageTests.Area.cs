@@ -1,6 +1,5 @@
 using HouseTodoList.Adapters;
 using HouseTodoList.Core;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -150,19 +149,60 @@ public sealed partial class JobStorageTests
     }
 
     [Fact]
-    public async Task AJobWithAnAreaThatDoesNotExistIsRefusedAndNotStored()
+    public async Task AnAddIntoAnAreaThatHasGoneSaysSoStoresNothingAndLeavesTheContextUsable()
     {
-        var job = new Job(JobId.New(), houseId, "Fix the gutter", DateTimeOffset.UnixEpoch, AreaId: AreaId.New());
+        var garden = new Area(AreaId.New(), houseId, "Garden");
+        var lost = new Job(JobId.New(), houseId, "lost", DateTimeOffset.UnixEpoch, AreaId: AreaId.New());
+        var nowhere = new Job(JobId.New(), houseId, "nowhere", DateTimeOffset.UnixEpoch.AddHours(1));
+        var inGarden = new Job(JobId.New(), houseId, "in garden", DateTimeOffset.UnixEpoch.AddHours(2), AreaId: garden.Id);
 
-        var refused = await Assert.ThrowsAsync<DbUpdateException>(() => RunAsync(async (_, jobs) =>
+        var (added, listed, areas, later, stored) = await RunAsync(async (db, jobs) =>
         {
-            await jobs.AddAsync(job).ConfigureAwait(false);
-            return 0;
-        })).ConfigureAwait(true);
+            await AddAreasAsync(db, garden).ConfigureAwait(false);
+            var first = await jobs.AddAsync(lost).ConfigureAwait(false);
+            var jobsThen = await jobs.ListAsync(houseId).ConfigureAwait(false);
+            var areasThen = await new AreaRepository(db).ListAsync(houseId).ConfigureAwait(false);
+            bool[] results = [await jobs.AddAsync(nowhere).ConfigureAwait(false), await jobs.AddAsync(inGarden).ConfigureAwait(false)];
+            return (first, jobsThen, areasThen, results, await jobs.ListAsync(houseId).ConfigureAwait(false));
+        }).ConfigureAwait(true);
 
-        // SQLite's SQLITE_CONSTRAINT_FOREIGNKEY.
-        Assert.Equal(787, Assert.IsType<SqliteException>(refused.InnerException).SqliteExtendedErrorCode);
-        Assert.Empty(await RunAsync((_, jobs) => jobs.ListAsync(houseId)).ConfigureAwait(true));
+        Assert.False(added);
+        Assert.Empty(listed);
+        Assert.Equal([garden], areas);
+        Assert.Equal([true, true], later);
+        Assert.Equal([nowhere, inGarden], stored);
+    }
+
+    [Fact]
+    public async Task AnUpdateIntoAnAreaThatHasGoneIsToldApartFromAJobThatIsNotFound()
+    {
+        var houseB = HouseId.New();
+        var garden = new Area(AreaId.New(), houseId, "Garden");
+        var open = new Job(JobId.New(), houseId, "open in A", DateTimeOffset.UnixEpoch, "note", Priority: JobPriority.High, AreaId: garden.Id);
+        var done = new Job(JobId.New(), houseId, "done in A", DateTimeOffset.UnixEpoch.AddHours(1), Done: true);
+        var theirs = new Job(JobId.New(), houseB, "open in B", DateTimeOffset.UnixEpoch);
+
+        var (outcomes, stored) = await RunAsync(async (db, jobs) =>
+        {
+            db.Houses.Add(new House(houseB, "Next door"));
+            await db.SaveChangesAsync().ConfigureAwait(false);
+            await AddAreasAsync(db, garden).ConfigureAwait(false);
+            await jobs.AddAsync(open).ConfigureAwait(false);
+            await jobs.AddAsync(done).ConfigureAwait(false);
+            await jobs.AddAsync(theirs).ConfigureAwait(false);
+            var gone = AreaChange.To(AreaId.New());
+            List<JobUpdateOutcome> results = [];
+            foreach (var jobId in new[] { open.Id, done.Id, theirs.Id, JobId.New() })
+            {
+                results.Add(await jobs.UpdateAsync(houseId, jobId, "new", "new note", JobPriority.Low, gone).ConfigureAwait(false));
+            }
+
+            Job[] after = [.. await jobs.ListAsync(houseId).ConfigureAwait(false), .. await jobs.ListAsync(houseB).ConfigureAwait(false)];
+            return (results, after);
+        }).ConfigureAwait(true);
+
+        Assert.Equal([JobUpdateOutcome.AreaGone, JobUpdateOutcome.NotFound, JobUpdateOutcome.NotFound, JobUpdateOutcome.NotFound], outcomes);
+        Assert.Equal([open, done, theirs], stored);
     }
 
     [Fact]
@@ -215,7 +255,7 @@ public sealed partial class JobStorageTests
             await jobs.AddAsync(done).ConfigureAwait(false);
             await jobs.AddAsync(theirs).ConfigureAwait(false);
             var to = AreaChange.To(second.Id);
-            List<bool> results = [await jobs.UpdateAsync(houseId, open.Id, "set", "note", area: to).ConfigureAwait(false)];
+            List<JobUpdateOutcome> results = [await jobs.UpdateAsync(houseId, open.Id, "set", "note", area: to).ConfigureAwait(false)];
             var set = await jobs.FindAsync(houseId, open.Id).ConfigureAwait(false);
             results.Add(await jobs.UpdateAsync(houseId, open.Id, "kept", "kept note", JobPriority.Low).ConfigureAwait(false));
             var keep = await jobs.FindAsync(houseId, open.Id).ConfigureAwait(false);
@@ -228,7 +268,7 @@ public sealed partial class JobStorageTests
 
         var wasSet = open with { Title = "set", Description = "note", AreaId = second.Id };
         var wasKept = wasSet with { Title = "kept", Description = "kept note", Priority = JobPriority.Low };
-        Assert.Equal([true, true, true, false, false], matched);
+        Assert.Equal([JobUpdateOutcome.Updated, JobUpdateOutcome.Updated, JobUpdateOutcome.Updated, JobUpdateOutcome.NotFound, JobUpdateOutcome.NotFound], matched);
         Assert.Equal(wasSet, afterSet);
         Assert.Equal(wasKept, afterKeep);
         Assert.Equal([done, wasKept with { Title = "cleared", Description = null, AreaId = null }, theirs], afterClear);

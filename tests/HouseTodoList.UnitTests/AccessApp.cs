@@ -164,6 +164,18 @@ internal sealed class AccessApp : IDisposable
     }
 
     /// <summary>
+    /// Posts to <paramref name="path"/> with an anti-forgery token read earlier, loading no page, for a test to change
+    /// what happens after that page was loaded.
+    /// </summary>
+    internal async Task<HttpResponseMessage> PostOpenedAsync(string path, string antiforgery, IEnumerable<KeyValuePair<string, string>> fields)
+    {
+        using var content = new FormUrlEncodedContent([.. fields, new KeyValuePair<string, string>(TestForms.TokenField, antiforgery)]);
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(path, UriKind.Relative)) { Content = content };
+        request.Headers.Add(AccessAuthentication.TokenHeader, Token());
+        return await client.SendAsync(request).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Posts to <paramref name="path"/> with the anti-forgery token of <paramref name="tokenPagePath"/>, for a path whose own page
     /// doesn't load. Unlike <see cref="SubmitFormAsync"/>, it checks no field names.
     /// </summary>
