@@ -1,6 +1,6 @@
 namespace HouseTodoList.Core;
 
-/// <summary>Why an area couldn't be added.</summary>
+/// <summary>Why an area couldn't be added or renamed.</summary>
 public enum AreaProblem
 {
     /// <summary>The name is empty once trimmed.</summary>
