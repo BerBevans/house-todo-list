@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Builder;
 using HouseTodoList.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace HouseTodoList.UnitTests;
 
@@ -85,6 +86,25 @@ public sealed class ProgramTests : IDisposable
     }
 
     [Theory]
+    [InlineData("missing/house-todo.db", "Owner", "could not be created, migrated or seeded")]
+    [InlineData("blocked/house-todo.db", "Owner", "keys folder")]
+    [InlineData("house-todo.db", "Nobody", "Member 0")]
+    public void AFailedStartDisposesTheLoggerAfterLoggingWhy(string database, string role, string reason)
+    {
+        Directory.CreateDirectory(Path.Combine(folder, "blocked"));
+        File.WriteAllText(Path.Combine(folder, "blocked", Program.KeysFolderName), "not a folder");
+        var events = new List<string>();
+
+        var error = Assert.Throws<InvalidOperationException>(() => Program.BuildApp(
+            ["--environment", "Testing", $"--Storage:DatabasePath={Path.Combine(folder, database)}", .. AccessApp.Settings(), "--Members:0:Email=alex@example.com", $"--Members:0:Role={role}"],
+            services => services.AddSingleton<ILoggerProvider>(_ => new EventLoggerProvider(events))));
+
+        Assert.Contains(reason, error.Message, StringComparison.Ordinal);
+        Assert.Contains(reason, events[^2], StringComparison.Ordinal);
+        Assert.Equal(EventLoggerProvider.Disposed, events[^1]);
+    }
+
+    [Theory]
     [InlineData("Production", "/data/house-todo.db")]
     [InlineData("Development", "house-todo.dev.db")]
     public async Task TheEnvironmentSettingsSupplyTheDatabasePath(string environment, string expected)
@@ -101,5 +121,23 @@ public sealed class ProgramTests : IDisposable
         using var scope = app.Services.CreateScope();
         var houseId = (await scope.ServiceProvider.GetRequiredService<IHouseRepository>().GetHouseAsync().ConfigureAwait(false)).Id;
         return await scope.ServiceProvider.GetRequiredService<IMemberRepository>().ListAsync(houseId).ConfigureAwait(false);
+    }
+
+    /// <summary>Records each critical message, then its own disposal. The container disposes only what it creates, so register it with a factory.</summary>
+    private sealed class EventLoggerProvider(List<string> events) : ILoggerProvider, ILogger
+    {
+        internal const string Disposed = "disposed";
+
+        public ILogger CreateLogger(string categoryName) => this;
+
+        public void Dispose() => events.Add(Disposed);
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel == LogLevel.Critical;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            events.Add(formatter(state, exception));
     }
 }
