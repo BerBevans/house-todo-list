@@ -168,6 +168,39 @@ public sealed class AreasPageTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task WholeHouseIsRefusedWithAMessageOnTheNameFieldAndNothingIsStored()
+    {
+        using var response = await Post("whole HOUSE");
+        var page = await response.Content.ReadAsStringAsync();
+
+        AssertRefused(response, page, "whole HOUSE", "Whole house is kept for jobs with no area. Choose another name.");
+        Assert.Empty(areas.Added);
+        Assert.Contains("<p id=\"no-areas\">No areas yet.</p>", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ANameThatExtendsWholeHouseIsAddedAndListedWithNoMessage()
+    {
+        using var response = await Post("Whole house extension");
+        var page = await Load(AreasPath);
+
+        Assert.Equal(HttpStatusCode.Found, response.StatusCode);
+        Assert.Equal(AreasPath, response.Headers.Location?.OriginalString);
+        Assert.Equal(["Whole house extension"], Listed(page));
+        Assert.DoesNotContain("class=\"error\"", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AnAreaAlreadyNamedWholeHouseIsStillListed()
+    {
+        await Add("Whole house");
+
+        var page = await Load(AreasPath);
+
+        Assert.Equal(["Whole house"], Listed(page));
+    }
+
+    [Fact]
     public async Task ANameTakenAfterThePageLoadedIsAMessageOnThePage()
     {
         using var loaded = await app.SendWithTokenAsync(AreasPath, app.Token());
