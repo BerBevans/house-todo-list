@@ -42,6 +42,7 @@ internal static class Program
         builder.Services.AddScoped<HouseMembership>();
         builder.Services.AddScoped<AddJob>();
         builder.Services.AddScoped<AddArea>();
+        builder.Services.AddScoped<RenameArea>();
         builder.Services.AddScoped<EditJob>();
         builder.Services.AddRazorPages();
         configureServices?.Invoke(builder.Services);

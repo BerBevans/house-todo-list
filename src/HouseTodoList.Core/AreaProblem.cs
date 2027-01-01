@@ -9,7 +9,7 @@ public enum AreaProblem
     /// <summary>The trimmed name is longer than <see cref="Area.NameMaxLength"/>.</summary>
     NameTooLong,
 
-    /// <summary>The house already has an area of this name.</summary>
+    /// <summary>Another area of the house already has this name.</summary>
     NameTaken,
 
     /// <summary>The trimmed name is <see cref="Area.WholeHouseName"/> in any mix of upper and lower case.</summary>
