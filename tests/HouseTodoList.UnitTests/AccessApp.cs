@@ -124,10 +124,7 @@ internal sealed class AccessApp : IDisposable
             Assert.Fail($"The form at {path} has no field named {unknown.Key}.");
         }
 
-        using var content = new FormUrlEncodedContent([.. posted, new KeyValuePair<string, string>(TestForms.TokenField, antiforgery)]);
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(path, UriKind.Relative)) { Content = content };
-        request.Headers.Add(AccessAuthentication.TokenHeader, token);
-        return await client.SendAsync(request).ConfigureAwait(false);
+        return await PostOpenedAsync(path, antiforgery, posted, token).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -165,13 +162,13 @@ internal sealed class AccessApp : IDisposable
 
     /// <summary>
     /// Posts to <paramref name="path"/> with an anti-forgery token read earlier, loading no page, for a test to change
-    /// what happens after that page was loaded.
+    /// what happens after that page was loaded. The sign-in token defaults to the one <see cref="Token"/> gives.
     /// </summary>
-    internal async Task<HttpResponseMessage> PostOpenedAsync(string path, string antiforgery, IEnumerable<KeyValuePair<string, string>> fields)
+    internal async Task<HttpResponseMessage> PostOpenedAsync(string path, string antiforgery, IEnumerable<KeyValuePair<string, string>> fields, string? token = null)
     {
         using var content = new FormUrlEncodedContent([.. fields, new KeyValuePair<string, string>(TestForms.TokenField, antiforgery)]);
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(path, UriKind.Relative)) { Content = content };
-        request.Headers.Add(AccessAuthentication.TokenHeader, Token());
+        request.Headers.Add(AccessAuthentication.TokenHeader, token ?? Token());
         return await client.SendAsync(request).ConfigureAwait(false);
     }
 
@@ -184,10 +181,7 @@ internal sealed class AccessApp : IDisposable
         var token = Token();
         using var page = await SendWithTokenAsync(tokenPagePath, token).ConfigureAwait(false);
         var antiforgery = TestForms.TokenIn(await page.Content.ReadAsStringAsync().ConfigureAwait(false));
-        using var content = new FormUrlEncodedContent([.. fields, new KeyValuePair<string, string>(TestForms.TokenField, antiforgery)]);
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(path, UriKind.Relative)) { Content = content };
-        request.Headers.Add(AccessAuthentication.TokenHeader, token);
-        return await client.SendAsync(request).ConfigureAwait(false);
+        return await PostOpenedAsync(path, antiforgery, fields, token).ConfigureAwait(false);
     }
 
     /// <summary>The routes of the endpoints in the app's <see cref="EndpointDataSource"/> and, separately, in the data sources in the route options.</summary>

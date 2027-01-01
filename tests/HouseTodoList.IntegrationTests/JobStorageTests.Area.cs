@@ -1,5 +1,6 @@
 using HouseTodoList.Adapters;
 using HouseTodoList.Core;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -203,6 +204,27 @@ public sealed partial class JobStorageTests
 
         Assert.Equal([JobUpdateOutcome.AreaGone, JobUpdateOutcome.NotFound, JobUpdateOutcome.NotFound, JobUpdateOutcome.NotFound], outcomes);
         Assert.Equal([open, done, theirs], stored);
+    }
+
+    [Fact]
+    public async Task AnAddOrUpdateThatFailsForAnotherReasonThrowsRatherThanReportingTheAreaGone()
+    {
+        var garden = new Area(AreaId.New(), houseId, "Garden");
+        var job = new Job(JobId.New(), houseId, "Fix the gutter", DateTimeOffset.UnixEpoch, AreaId: garden.Id);
+        await RunAsync(async (db, jobs) =>
+        {
+            await AddAreasAsync(db, garden).ConfigureAwait(false);
+            return await jobs.AddAsync(job).ConfigureAwait(false);
+        }).ConfigureAwait(true);
+        await RunAsync((db, _) => db.Database.ExecuteSqlRawAsync(
+            "CREATE TRIGGER RefuseUpdates BEFORE UPDATE ON Jobs BEGIN SELECT RAISE(ABORT, 'refused'); END")).ConfigureAwait(true);
+
+        // The add reuses the job's ID.
+        await Assert.ThrowsAsync<DbUpdateException>(() => RunAsync((_, jobs) => jobs.AddAsync(job with { Title = "again" }))).ConfigureAwait(true);
+        await Assert.ThrowsAsync<SqliteException>(
+            () => RunAsync((_, jobs) => jobs.UpdateAsync(houseId, job.Id, "new", null, area: AreaChange.To(garden.Id)))).ConfigureAwait(true);
+
+        Assert.Equal([job], await RunAsync((_, jobs) => jobs.ListAsync(houseId)).ConfigureAwait(true));
     }
 
     [Fact]
