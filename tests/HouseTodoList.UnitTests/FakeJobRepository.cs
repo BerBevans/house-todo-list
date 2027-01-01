@@ -50,19 +50,30 @@ internal sealed class FakeJobRepository : IJobRepository
         }
     }
 
-    public Task<bool> UpdateAsync(HouseId houseId, JobId jobId, string title, string? description, JobPriority? priority = null, AreaChange area = default, CancellationToken cancellationToken = default)
+    /// <summary>When given, writing a job into an area this no longer holds is refused, as the real one's foreign key does.</summary>
+    internal FakeAreaRepository? Areas { get; set; }
+
+    public Task<JobUpdateOutcome> UpdateAsync(HouseId houseId, JobId jobId, string title, string? description, JobPriority? priority = null, AreaChange area = default, CancellationToken cancellationToken = default)
     {
         lock (jobs)
         {
             var index = jobs.FindIndex(j => j.HouseId == houseId && j.Id == jobId && !j.Done);
-            if (index >= 0)
+            if (index < 0)
             {
-                jobs[index] = jobs[index] with { Title = title, Description = description, Priority = priority ?? jobs[index].Priority, AreaId = area.Replaces ? area.AreaId : jobs[index].AreaId };
+                return Task.FromResult(JobUpdateOutcome.NotFound);
             }
 
-            return Task.FromResult(index >= 0);
+            if (HasGone(area.AreaId))
+            {
+                return Task.FromResult(JobUpdateOutcome.AreaGone);
+            }
+
+            jobs[index] = jobs[index] with { Title = title, Description = description, Priority = priority ?? jobs[index].Priority, AreaId = area.Replaces ? area.AreaId : jobs[index].AreaId };
+            return Task.FromResult(JobUpdateOutcome.Updated);
         }
     }
+
+    private bool HasGone(AreaId? areaId) => areaId is not null && Areas is not null && Areas.Added.All(a => a.Id != areaId);
 
     public Task<bool> MarkDoneAsync(HouseId houseId, JobId jobId, CancellationToken cancellationToken = default)
     {
@@ -108,10 +119,15 @@ internal sealed class FakeJobRepository : IJobRepository
         }
     }
 
-    public Task AddAsync(Job job, CancellationToken cancellationToken = default)
+    public Task<bool> AddAsync(Job job, CancellationToken cancellationToken = default)
     {
+        if (HasGone(job.AreaId))
+        {
+            return Task.FromResult(false);
+        }
+
         Add(job);
-        return Task.CompletedTask;
+        return Task.FromResult(true);
     }
 
     public Task<IReadOnlyList<Job>> ListAsync(HouseId houseId, CancellationToken cancellationToken = default)

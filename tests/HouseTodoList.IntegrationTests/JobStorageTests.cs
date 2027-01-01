@@ -311,7 +311,7 @@ public sealed partial class JobStorageTests : IDisposable
         }).ConfigureAwait(true);
 
         Assert.Null(found);
-        Assert.False(updated);
+        Assert.Equal(JobUpdateOutcome.NotFound, updated);
         Assert.Equal([theirs], stored);
         Assert.Equal([ours], kept);
     }
@@ -335,7 +335,7 @@ public sealed partial class JobStorageTests : IDisposable
         }).ConfigureAwait(true);
 
         Assert.Equal(added, found);
-        Assert.True(updated);
+        Assert.Equal(JobUpdateOutcome.Updated, updated);
         Assert.Equal([added with { Title = "Mend the gutter", Description = description }, another], stored);
     }
 
@@ -438,9 +438,9 @@ public sealed partial class JobStorageTests : IDisposable
                 (Job[])[.. await jobs.ListAsync(houseId).ConfigureAwait(false), .. await jobs.ListAsync(houseB).ConfigureAwait(false)]);
         }).ConfigureAwait(true);
 
-        Assert.True(openMatched);
-        Assert.False(doneMatched);
-        Assert.False(theirsMatched);
+        Assert.Equal(JobUpdateOutcome.Updated, openMatched);
+        Assert.Equal(JobUpdateOutcome.NotFound, doneMatched);
+        Assert.Equal(JobUpdateOutcome.NotFound, theirsMatched);
         Assert.Equal([open with { Title = "new title", Description = "new note" }, done, theirs], stored);
     }
 

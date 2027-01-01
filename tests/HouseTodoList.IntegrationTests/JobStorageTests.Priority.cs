@@ -59,9 +59,8 @@ public sealed partial class JobStorageTests
         var low = new Job(JobId.New(), houseId, "low", DateTimeOffset.UnixEpoch.AddHours(1), Priority: JobPriority.Low);
         await AddAndListAsync(high, low).ConfigureAwait(true);
 
-        await RunAsync(async (_, jobs) =>
-            await jobs.UpdateAsync(houseId, high.Id, "new high", "note high").ConfigureAwait(false)
-            && await jobs.UpdateAsync(houseId, low.Id, "new low", "note low").ConfigureAwait(false)).ConfigureAwait(true);
+        await RunAsync((_, jobs) => jobs.UpdateAsync(houseId, high.Id, "new high", "note high")).ConfigureAwait(true);
+        await RunAsync((_, jobs) => jobs.UpdateAsync(houseId, low.Id, "new low", "note low")).ConfigureAwait(true);
         var stored = await RunAsync((_, jobs) => jobs.ListAsync(houseId)).ConfigureAwait(true);
 
         Assert.Equal([high with { Title = "new high", Description = "note high" }, low with { Title = "new low", Description = "note low" }], stored);
@@ -82,7 +81,7 @@ public sealed partial class JobStorageTests
             await jobs.AddAsync(open).ConfigureAwait(false);
             await jobs.AddAsync(done).ConfigureAwait(false);
             await jobs.AddAsync(theirs).ConfigureAwait(false);
-            bool[] results =
+            JobUpdateOutcome[] results =
             [
                 await jobs.UpdateAsync(houseId, open.Id, "new", "note", JobPriority.Low).ConfigureAwait(false),
                 await jobs.UpdateAsync(houseId, done.Id, "new", "note", JobPriority.Low).ConfigureAwait(false),
@@ -94,7 +93,7 @@ public sealed partial class JobStorageTests
         }).ConfigureAwait(true);
 
         var updated = open with { Title = "new", Description = "note", Priority = JobPriority.Low };
-        Assert.Equal([true, false, false], matched);
+        Assert.Equal([JobUpdateOutcome.Updated, JobUpdateOutcome.NotFound, JobUpdateOutcome.NotFound], matched);
         Assert.Equal([done, updated, theirs], changed);
         Assert.Equal(updated with { Title = "newer", Description = "newer note" }, keptText);
     }
