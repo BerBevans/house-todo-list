@@ -7,10 +7,11 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HouseTodoList.UnitTests;
 
-public sealed class AreasPageTests : IAsyncLifetime, IDisposable
+public sealed partial class AreasPageTests : IAsyncLifetime, IDisposable
 {
     private const string HousePath = "/test-house";
     private const string AreasPath = "/areas";
+    private const string OtherOwner = "owner2@example.com";
 
     private readonly FakeAreaRepository areas = new();
     private readonly FakeJobRepository jobs = new();
@@ -26,7 +27,7 @@ public sealed class AreasPageTests : IAsyncLifetime, IDisposable
                 services.AddSingleton<IJobRepository>(jobs);
             },
             web => web.MapGet(HousePath, async (IHouseRepository houses) => (await houses.GetHouseAsync().ConfigureAwait(false)).Id.Value),
-            [.. AccessApp.Settings(), .. AccessApp.OwnerSettings]).ConfigureAwait(false);
+            [.. AccessApp.Settings(), .. AccessApp.OwnerSettings, $"--Members:1:Email={OtherOwner}", "--Members:1:Role=Owner"]).ConfigureAwait(false);
         using var response = await app.SendWithTokenAsync(HousePath, app.Token()).ConfigureAwait(false);
         houseId = new HouseId(Guid.Parse((await response.Content.ReadAsStringAsync().ConfigureAwait(false)).Trim('"')));
     }
@@ -240,14 +241,14 @@ public sealed class AreasPageTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
-    public async Task EachAreaIsListedAsItsNameFollowedByARenameLink()
+    public async Task EachAreaIsListedAsItsNameThenARenameLinkThenADeleteForm()
     {
         await Add("Kitchen");
         await Add("Garden");
 
         var page = await Load(AreasPath);
 
-        var item = "<li>\\s*<span class=\"area-name\">{0}</span>\\s*<a [^>]*>Rename</a>\\s*</li>\\s*";
+        var item = "<li>\\s*<span class=\"area-name\">{0}</span>\\s*<a [^>]*>Rename</a>\\s*<form [^>]*>(?:(?!</form>|<button)(?:.|\\s))*<button [^>]*>Delete</button>(?:(?!</form>)(?:.|\\s))*</form>\\s*</li>\\s*";
         var items = string.Format(CultureInfo.InvariantCulture, item, "Garden") + string.Format(CultureInfo.InvariantCulture, item, "Kitchen");
         Assert.Matches($"^\\s*{items}$", AreaList(page));
     }
@@ -271,16 +272,19 @@ public sealed class AreasPageTests : IAsyncLifetime, IDisposable
         Assert.DoesNotContain("Attic", page, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task EachRenameLinkIsNamedAfterItsArea()
+    [Theory]
+    [InlineData("Kitchen")]
+    [InlineData("Garden")]
+    public async Task EachRenameLinkAndDeleteButtonIsNamedAfterTheAreaOfItsItem(string name)
     {
         await Add("Kitchen");
         await Add("Garden");
 
         var page = await Load(AreasPath);
 
-        Assert.Matches("<a [^>]*aria-label=\"Rename Kitchen\"[^>]*>Rename</a>", page);
-        Assert.Matches("<a [^>]*aria-label=\"Rename Garden\"[^>]*>Rename</a>", page);
+        Assert.Matches(
+            $">{name}</span>\\s*<a [^>]*aria-label=\"Rename {name}\"[^>]*>Rename</a>\\s*<form [^>]*>\\s*<input [^>]*>\\s*<button [^>]*aria-label=\"Delete {name}\"[^>]*>Delete</button>",
+            page);
     }
 
     [Fact]

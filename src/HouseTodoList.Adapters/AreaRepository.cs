@@ -42,6 +42,9 @@ public sealed class AreaRepository(HouseTodoListDbContext db) : IAreaRepository
         }
     }
 
+    public async Task<bool> DeleteAsync(HouseId houseId, AreaId areaId, CancellationToken cancellationToken = default) =>
+        await db.Areas.Where(a => a.HouseId == houseId && a.Id == areaId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false) > 0;
+
     public async Task<IReadOnlyList<Area>> ListAsync(HouseId houseId, CancellationToken cancellationToken = default) =>
         await db.Areas.AsNoTracking().Where(a => a.HouseId == houseId).OrderBy(a => a.Name).ToListAsync(cancellationToken).ConfigureAwait(false);
 }

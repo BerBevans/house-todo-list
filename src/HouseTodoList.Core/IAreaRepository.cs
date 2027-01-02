@@ -19,6 +19,11 @@ public interface IAreaRepository
     /// </summary>
     Task<AreaRenameOutcome> RenameAsync(HouseId houseId, AreaId areaId, string name, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Deletes one of the house's areas, leaving its jobs with no area. False when the house has no such area.
+    /// </summary>
+    Task<bool> DeleteAsync(HouseId houseId, AreaId areaId, CancellationToken cancellationToken = default);
+
     /// <summary>Lists the house's areas, ordered by name by the rule above.</summary>
     Task<IReadOnlyList<Area>> ListAsync(HouseId houseId, CancellationToken cancellationToken = default);
 }

@@ -128,23 +128,23 @@ internal sealed class AccessApp : IDisposable
     }
 
     /// <summary>
-    /// Loads "/" and posts the form holding the button with this accessible name, to the form's own action with its own
+    /// Loads <paramref name="pagePath"/> and posts the form holding the button with this accessible name, to the form's own action with its own
     /// hidden fields, the anti-forgery token among them. <paramref name="which"/> picks between buttons of the same name,
     /// counting from the top. A page with no such button fails the calling test. A redirect in the answer is not followed.
     /// </summary>
-    internal async Task<HttpResponseMessage> PressAsync(string buttonName, int which = 0, string? token = null)
+    internal async Task<HttpResponseMessage> PressAsync(string buttonName, int which = 0, string? token = null, string pagePath = "/")
     {
-        var press = await LoadButtonAsync(buttonName, which, token).ConfigureAwait(false);
+        var press = await LoadButtonAsync(buttonName, which, token, pagePath).ConfigureAwait(false);
         return await press().ConfigureAwait(false);
     }
 
     /// <summary>
-    /// Loads "/" as <see cref="PressAsync"/> does, and returns the press, for a test to change the jobs behind the loaded page first.
+    /// Loads the page as <see cref="PressAsync"/> does, and returns the press, for a test to change what is behind the loaded page first.
     /// </summary>
-    internal async Task<Func<Task<HttpResponseMessage>>> LoadButtonAsync(string buttonName, int which = 0, string? token = null)
+    internal async Task<Func<Task<HttpResponseMessage>>> LoadButtonAsync(string buttonName, int which = 0, string? token = null, string pagePath = "/")
     {
         token ??= Token();
-        using var page = await SendWithTokenAsync("/", token).ConfigureAwait(false);
+        using var page = await SendWithTokenAsync(pagePath, token).ConfigureAwait(false);
         var forms = TestForms.FormsWithButton(await page.Content.ReadAsStringAsync().ConfigureAwait(false), buttonName);
         if (forms.Count <= which)
         {

@@ -47,6 +47,9 @@ internal sealed class FakeAreaRepository : IAreaRepository
         return Task.FromResult(AreaRenameOutcome.Renamed);
     }
 
+    public Task<bool> DeleteAsync(HouseId houseId, AreaId areaId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(added.RemoveAll(a => a.HouseId == houseId && a.Id == areaId) > 0);
+
     public Task<IReadOnlyList<Area>> ListAsync(HouseId houseId, CancellationToken cancellationToken = default)
     {
         IReadOnlyList<Area> listed = [.. added.Where(a => a.HouseId == houseId).OrderBy(a => LowerAToZ(a.Name), StringComparer.Ordinal)];

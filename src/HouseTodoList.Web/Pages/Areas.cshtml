@@ -1,7 +1,7 @@
 @page "/areas"
 @model AreasModel
 <h1>Areas</h1>
-<form method="post">
+<form method="post" asp-page="/Areas">
     <label for="Name">Name</label>
     <input id="Name" name="Name" type="text" value="@Model.Name" autocomplete="off" aria-describedby="@(Model.NameMessage is null ? null : "Name-error")">
     @if (Model.NameMessage is not null)
@@ -22,6 +22,10 @@ else
             <li>
                 <span class="area-name">@area.Name</span>
                 <a class="area-rename" href="/areas/@area.Id.Value/rename" aria-label="Rename @area.Name">Rename</a>
+                <form method="post" asp-page-handler="delete">
+                    <input type="hidden" name="area" value="@area.Id.Value">
+                    <button type="submit" class="area-delete" aria-label="Delete @area.Name">Delete</button>
+                </form>
             </li>
         }
     </ul>
