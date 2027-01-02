@@ -2,7 +2,7 @@
 
 ## Purpose
 
-We've bought an older house that needs a lot of work, and the jobs are hard to keep track of in our heads or on scraps of paper. This product gives the household one shared list of house jobs that both of us can add to and tick off. Later it grows into a slimmed-down Jira for the house: jobs grouped by room, broken into sub-tasks and linked.
+We've bought an older house that needs a lot of work, and the jobs are hard to keep track of in our heads or on scraps of paper. This product gives the household one shared list of house jobs that both of us can add to and tick off. Later it grows into a slimmed-down Jira for the house: jobs broken into sub-tasks and linked.
 
 ## Users
 
@@ -17,8 +17,10 @@ We've bought an older house that needs a lot of work, and the jobs are hard to k
 - A user can sign in. Someone who isn't one of the two owners can't see, add, change or remove jobs.
 - A user can add a job to the house list with a title and an optional free-text description.
 - A user can see the whole list, with open jobs first and done jobs below them.
-- A user can edit a job's title, description and priority.
-- A user can give a job a priority (High, Medium or Low), and the list shows the jobs in that order.
+- A user can edit a job's title, description, priority and area.
+- A user can give a job a priority (High, Medium or Low), and the list shows the jobs of each area in that order.
+- A user can add, rename and delete the areas of the house (rooms, garden), and choose one for a job. The list groups jobs by area, and jobs with no area belong to the house as a whole.
+- Deleting an area keeps its jobs: they go back to belonging to the house as a whole.
 - A user can mark a job done, and undo that.
 - A user can delete a job.
 - A user can clear all the done jobs at once, which deletes them for good.
@@ -26,7 +28,6 @@ We've bought an older house that needs a lot of work, and the jobs are hard to k
 
 ### Later
 
-- A user can define the areas of the house (rooms, garden) and assign a job to one; jobs with no area belong to the house as a whole.
 - A user can break a job into sub-tasks, in tiers like epic → task → sub-task (for example "Remodel bathroom 2" → "Remove bath", "Buy new bath", "Paint walls").
 - A user can give a job a status beyond open/done (for example to do, in progress, blocked, done).
 - A user can link related jobs (for example "Buy new bath" blocks "Fit new bath").
