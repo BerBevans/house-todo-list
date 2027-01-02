@@ -1,5 +1,6 @@
 using System.Net;
 using System.Reflection;
+using HouseTodoList.Adapters;
 using HouseTodoList.TestIssuer;
 using HouseTodoList.Web;
 using Microsoft.AspNetCore.Builder;
@@ -21,6 +22,13 @@ internal sealed class AccessApp : IDisposable
 
     internal static readonly DateTimeOffset Now = new(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
 
+    private const string DatabaseName = "house-todo.db";
+
+    // Making a key and migrating a database took most of each test's time, so every test shares one key and starts from
+    // a copy of one migrated database. The key is never disposed: the token library caches signers by key.
+    private static readonly StubIssuer SharedStub = new();
+    private static readonly Lazy<byte[]> MigratedDatabase = new(MigrateDatabase);
+
     private readonly string folder = Directory.CreateTempSubdirectory("house-todo-list-").FullName;
     private readonly WebApplication app;
     private readonly HttpClientHandler handler = new() { AllowAutoRedirect = false, CheckCertificateRevocationList = true };
@@ -30,7 +38,8 @@ internal sealed class AccessApp : IDisposable
     private AccessApp(string[] settings, Action<WebApplication>? map, Action<IServiceCollection>? configureServices)
     {
         keys = new KeysHandler(Stub);
-        string[] args = ["--environment", "Testing", "--urls", "http://127.0.0.1:0", $"--Storage:DatabasePath={Path.Combine(folder, "house-todo.db")}", .. settings];
+        File.WriteAllBytes(Path.Combine(folder, DatabaseName), MigratedDatabase.Value);
+        string[] args = ["--environment", "Testing", "--urls", "http://127.0.0.1:0", $"--Storage:DatabasePath={Path.Combine(folder, DatabaseName)}", .. settings];
         app = Program.BuildApp(args, services =>
         {
             services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));
@@ -41,7 +50,7 @@ internal sealed class AccessApp : IDisposable
         client = new HttpClient(handler, disposeHandler: false);
     }
 
-    internal StubIssuer Stub { get; } = new();
+    internal StubIssuer Stub { get; } = SharedStub;
 
     internal IReadOnlyList<Uri> KeyRequests => keys.Requests;
 
@@ -208,8 +217,27 @@ internal sealed class AccessApp : IDisposable
         handler.Dispose();
         ((IDisposable)app).Dispose();
         keys.Dispose();
-        Stub.Dispose();
         Directory.Delete(folder, recursive: true);
+    }
+
+    /// <summary>The bytes of a database the app's own storage code has created, migrated and seeded with the house.</summary>
+    private static byte[] MigrateDatabase()
+    {
+        var folder = Directory.CreateTempSubdirectory("house-todo-list-template-").FullName;
+        try
+        {
+            var path = Path.Combine(folder, DatabaseName);
+            using (var services = new ServiceCollection().AddLogging().AddStorage(path).BuildServiceProvider())
+            {
+                services.MigrateAndSeedStorage();
+            }
+
+            return File.ReadAllBytes(path);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
