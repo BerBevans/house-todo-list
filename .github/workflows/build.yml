@@ -32,11 +32,16 @@ jobs:
         with:
           solution: HouseTodoList.slnx
           override-user-ids: 19948387
-  mutation-test:
-    name: Mutation testing
+  mutate:
+    # One job per core project, so a PR waits only for the slowest. Mutation testing scores them together.
+    name: Mutate ${{ matrix.project }}
     # Skipping on push is safe; a job-level if that skipped label events would pass a required check.
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [HouseTodoList.Core, HouseTodoList.Web]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -44,9 +49,20 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      - uses: BerBevans/harness-poc/actions/mutation-test@v0.39.0
+      - uses: BerBevans/harness-poc/actions/mutation-test@b02c1da7cb0192d6329c92690713c91606d6ebce
         with:
           solution: HouseTodoList.slnx
+          project: ${{ matrix.project }}
+  mutation-test:
+    name: Mutation testing
+    needs: mutate
+    # always(), because a failed mutate job would otherwise skip this one, and a skipped job passes a required check.
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: BerBevans/harness-poc/actions/mutation-score@b02c1da7cb0192d6329c92690713c91606d6ebce
+        with:
+          jobs-result: ${{ needs.mutate.result }}
           override-user-ids: 19948387
   image:
     name: Image
