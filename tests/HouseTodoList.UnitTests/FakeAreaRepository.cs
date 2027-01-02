@@ -10,7 +10,7 @@ internal sealed class FakeAreaRepository : IAreaRepository
 {
     private readonly List<Area> added = [];
 
-    /// <summary>The areas added, of every house, in the order they were added.</summary>
+    /// <summary>The areas added and not deleted since, of every house, in the order they were added.</summary>
     internal IReadOnlyList<Area> Added => added;
 
     /// <summary>Names for which adding reports that the house already has them.</summary>
@@ -46,6 +46,9 @@ internal sealed class FakeAreaRepository : IAreaRepository
         added[index] = added[index] with { Name = name };
         return Task.FromResult(AreaRenameOutcome.Renamed);
     }
+
+    public Task<bool> DeleteAsync(HouseId houseId, AreaId areaId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(added.RemoveAll(a => a.HouseId == houseId && a.Id == areaId) > 0);
 
     public Task<IReadOnlyList<Area>> ListAsync(HouseId houseId, CancellationToken cancellationToken = default)
     {
