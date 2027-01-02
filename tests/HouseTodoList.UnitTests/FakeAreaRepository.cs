@@ -10,7 +10,7 @@ internal sealed class FakeAreaRepository : IAreaRepository
 {
     private readonly List<Area> added = [];
 
-    /// <summary>The areas added, of every house, in the order they were added.</summary>
+    /// <summary>The areas added and not deleted since, of every house, in the order they were added.</summary>
     internal IReadOnlyList<Area> Added => added;
 
     /// <summary>Names for which adding reports that the house already has them.</summary>

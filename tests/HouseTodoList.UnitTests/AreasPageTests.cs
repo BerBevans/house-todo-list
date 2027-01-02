@@ -248,7 +248,7 @@ public sealed partial class AreasPageTests : IAsyncLifetime, IDisposable
 
         var page = await Load(AreasPath);
 
-        var item = "<li>\\s*<span class=\"area-name\">{0}</span>\\s*<a [^>]*>Rename</a>\\s*<form [^>]*>(?:(?!</form>|<button)(?:.|\\s))*<button [^>]*>Delete</button>(?:(?!</form>)(?:.|\\s))*</form>\\s*</li>\\s*";
+        var item = "<li>\\s*<span class=\"area-name\">{0}</span>\\s*<a [^>]*>Rename</a>\\s*<form [^>]*>(?:(?!</form>|<button)[\\s\\S])*<button [^>]*>Delete</button>(?:(?!</form>|<button)[\\s\\S])*</form>\\s*</li>\\s*";
         var items = string.Format(CultureInfo.InvariantCulture, item, "Garden") + string.Format(CultureInfo.InvariantCulture, item, "Kitchen");
         Assert.Matches($"^\\s*{items}$", AreaList(page));
     }

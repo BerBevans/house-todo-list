@@ -116,6 +116,18 @@ public sealed partial class AreasPageTests
         Assert.Equal("Kitchen", Assert.Single(areas.Added).Name);
     }
 
+    [Fact]
+    public async Task AnAreaIdInTheAddressDoesNotStandInForTheMissingField()
+    {
+        var kitchen = new Area(AreaId.New(), houseId, "Kitchen");
+        await areas.AddAsync(kitchen);
+
+        using var response = await app.PostWithTokenFromAsync(AreasPath, $"{DeletePath}&area={kitchen.Id.Value}", []);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal([kitchen], areas.Added);
+    }
+
     [Theory]
     [InlineData(true, null)]
     [InlineData(true, "not-the-token")]
