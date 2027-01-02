@@ -1,6 +1,5 @@
 using System.Net;
 using System.Reflection;
-using HouseTodoList.Adapters;
 using HouseTodoList.TestIssuer;
 using HouseTodoList.Web;
 using Microsoft.AspNetCore.Builder;
@@ -24,8 +23,8 @@ internal sealed class AccessApp : IDisposable
 
     private const string DatabaseName = "house-todo.db";
 
-    // Making a key and migrating a database took most of each test's time, so every test shares one key and starts from
-    // a copy of one migrated database. The key is never disposed: the token library caches signers by key.
+    // Making a key and migrating a database took most of each test's time, so every AccessApp shares one key and
+    // starts from a copy of one migrated database. No test disposes the key, as the others still need it.
     private static readonly StubIssuer SharedStub = new();
     private static readonly Lazy<byte[]> MigratedDatabase = new(MigrateDatabase);
 
@@ -220,18 +219,15 @@ internal sealed class AccessApp : IDisposable
         Directory.Delete(folder, recursive: true);
     }
 
-    /// <summary>The bytes of a database the app's own storage code has created, migrated and seeded with the house.</summary>
+    /// <summary>The bytes of a database the app has created, migrated and seeded with the house, but no members.</summary>
     private static byte[] MigrateDatabase()
     {
         var folder = Directory.CreateTempSubdirectory("house-todo-list-template-").FullName;
         try
         {
             var path = Path.Combine(folder, DatabaseName);
-            using (var services = new ServiceCollection().AddLogging().AddStorage(path).BuildServiceProvider())
-            {
-                services.MigrateAndSeedStorage();
-            }
-
+            var app = Program.BuildApp(["--environment", "Testing", $"--Storage:DatabasePath={path}", .. Settings()]);
+            ((IDisposable)app).Dispose();
             return File.ReadAllBytes(path);
         }
         finally
